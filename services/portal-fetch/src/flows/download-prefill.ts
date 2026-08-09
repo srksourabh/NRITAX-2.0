@@ -5,16 +5,18 @@ import {
   browserbaseApiKey,
   browserbaseProjectId,
   PORTAL_HOME,
-} from '../config.js';
-import type { JobRecord } from '../store.js';
+  PORTAL_LOGIN,
+} from '../config.js';import type { JobRecord } from '../store.js';
 import { store } from '../store.js';
 import {
   extractPortalMessage,
   formatPortalFailure,
+  isPortalAccountLocked,
   isPortalAuthFailure,
 } from './portal-messages.js';
-import { runFileItrPrefillDownload } from './file-itr-prefill.js';
+import { runPrefillDownload } from './file-itr-prefill.js';
 import { formTypeLabel } from './prefill-answers.js';
+import { validatePrefillArtifact } from './validate-prefill.js';
 
 const OTP_WAIT_MS = 5 * 60 * 1000;
 const LIVE_WAIT_MS = 8 * 60 * 1000;
@@ -64,8 +66,36 @@ export async function runBrowserbasePrefill(jobId: string): Promise<void> {
     const context = browser.contexts()[0] ?? (await browser.newContext());
     const page = context.pages()[0] ?? (await context.newPage());
 
+    // Browserbase: allow downloads into the session downloads dir (API ZIP fallback).
+    try {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Browser.setDownloadBehavior', {
+        behavior: 'allow',
+        downloadPath: 'downloads',
+        eventsEnabled: true,
+      });
+    } catch {
+      /* optional */
+    }
+
     await page.goto(PORTAL_HOME, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await openLoginIfNeeded(page);
+    // Prefer the SPA login hash — homepage Login can land before Angular mounts inputs.
+    if (
+      !(await page
+        .locator('input[placeholder*="User ID" i], input[name="userId"], input[type="text"]')
+        .first()
+        .isVisible({ timeout: 4000 })
+        .catch(() => false))
+    ) {
+      await page.goto(PORTAL_LOGIN, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+      await page.waitForTimeout(1500);
+    }
+    await page
+      .locator('input[placeholder*="User ID" i], input[name="userId"], input[type="text"]')
+      .first()
+      .waitFor({ state: 'visible', timeout: 45_000 })
+      .catch(() => undefined);
 
     if (await looksLikeCaptcha(page)) {
       await escalateLive(jobId, liveViewUrl, 'CAPTCHA detected. Complete login in live assist.');
@@ -74,20 +104,35 @@ export async function runBrowserbasePrefill(jobId: string): Promise<void> {
 
     const loginResult = await tryFillLogin(page, job);
     if (loginResult === 'auth_failed') {
-      const portalText = await readPortalMessage(page);
-      store.apply(jobId, { type: 'FAIL' }, {
-        message: formatPortalFailure(
-          portalText,
-          'Login failed. Check your PAN (User ID) and e-Filing password, or upload JSON manually.',
-        ),
-      });
+      if (await visibleAccountLocked(page)) {
+        const portalText = await readPortalMessage(page);
+        store.apply(jobId, { type: 'FAIL' }, {
+          message: formatPortalFailure(
+            portalText,
+            'Login failed. Check your PAN (User ID) and e-Filing password, or upload JSON manually.',
+          ),
+        });
+        return;
+      }
+      if (await looksLikeBadPassword(page)) {
+        store.apply(jobId, { type: 'FAIL' }, {
+          message:
+            'Income Tax portal rejected the password. Check your e-Filing password, or upload JSON manually.',
+        });
+        return;
+      }
+      await escalateLive(
+        jobId,
+        liveViewUrl,
+        'Login did not complete automatically. Finish login in live assist, then click Done.',
+      );
       return;
     }
     if (loginResult === 'missing_fields') {
       await escalateLive(
         jobId,
         liveViewUrl,
-        'Could not locate login fields. Complete login in live assist, then click Done.',
+        'Login did not finish (password step, Dual Login, or missing fields). Click Login Here if shown, finish login in live assist, then click Done.',
       );
       return;
     }
@@ -99,23 +144,12 @@ export async function runBrowserbasePrefill(jobId: string): Promise<void> {
       return;
     }
 
-    {
-      const portalText = await readPortalMessage(page);
-      if (portalText && isPortalAuthFailure(portalText)) {
-        store.apply(jobId, { type: 'FAIL' }, {
-          message: formatPortalFailure(portalText, 'Login failed. Check your portal password.'),
-        });
-        return;
-      }
-      if (await looksLikeBadPassword(page)) {
-        store.apply(jobId, { type: 'FAIL' }, {
-          message: formatPortalFailure(
-            portalText,
-            'Income Tax portal rejected the password. Check your e-Filing password, or upload JSON manually.',
-          ),
-        });
-        return;
-      }
+    if (await looksLikeBadPassword(page)) {
+      store.apply(jobId, { type: 'FAIL' }, {
+        message:
+          'Income Tax portal rejected the password. Check your e-Filing password, or upload JSON manually.',
+      });
+      return;
     }
 
     if (await looksLikeOtp(page)) {
@@ -144,8 +178,8 @@ export async function runBrowserbasePrefill(jobId: string): Promise<void> {
         return;
       }
       await page.waitForTimeout(2000);
-      const otpMsg = await readPortalMessage(page);
-      if (otpMsg && isPortalAuthFailure(otpMsg)) {
+      if (await looksLikeBadPassword(page) || (await visibleAccountLocked(page))) {
+        const otpMsg = await readPortalMessage(page);
         store.apply(jobId, { type: 'FAIL' }, {
           message: formatPortalFailure(otpMsg, 'OTP was rejected by the Income Tax portal.'),
         });
@@ -158,13 +192,21 @@ export async function runBrowserbasePrefill(jobId: string): Promise<void> {
         await escalateLive(jobId, liveViewUrl, 'Complete login in live assist, then click Done.');
         return;
       }
-      const portalText = await readPortalMessage(page);
-      store.apply(jobId, { type: 'FAIL' }, {
-        message: formatPortalFailure(
-          portalText,
-          'Portal login did not complete. Check PAN/password, or upload JSON manually.',
-        ),
-      });
+      if (await visibleAccountLocked(page)) {
+        const portalText = await readPortalMessage(page);
+        store.apply(jobId, { type: 'FAIL' }, {
+          message: formatPortalFailure(
+            portalText,
+            'Portal login did not complete. Check PAN/password, or upload JSON manually.',
+          ),
+        });
+        return;
+      }
+      await escalateLive(
+        jobId,
+        liveViewUrl,
+        'Portal login did not finish automatically. Complete login in live assist, then click Done.',
+      );
       return;
     }
 
@@ -255,16 +297,29 @@ async function downloadPrefill(
 ): Promise<void> {
   const formLabel = formTypeLabel(job.formType ?? 'ITR2');
   store.apply(jobId, { type: 'START_DOWNLOAD' }, {
-    message: `Opening File ITR for ${formLabel} · AY ${job.assessmentYear}…`,
+    message: `Downloading prefill JSON · AY ${job.assessmentYear} (${formLabel})…`,
   });
 
-  try {
-    const result = await runFileItrPrefillDownload(page, job);
-    if (result?.artifactJson) {
-      store.apply(jobId, { type: 'SUCCESS' }, {
-        message: `Prefill downloaded (${result.source}) for ${formLabel}. Review every field before filing.`,
-        artifactJson: result.artifactJson,
+  const acceptArtifact = (artifactJson: string, source: string): boolean => {
+    const check = validatePrefillArtifact(artifactJson, job.pan);
+    if (!check.ok) {
+      store.patch(jobId, {
+        message: `Downloaded JSON rejected (${check.reason}). Retrying…`,
       });
+      return false;
+    }
+    store.apply(jobId, { type: 'SUCCESS' }, {
+      message: `Prefill downloaded (${source}, ${check.kind}, ${check.bytes} bytes) for ${formLabel}. Review every field before filing.`,
+      artifactJson,
+    });
+    return true;
+  };
+
+  try {
+    await dismissBlockingModals(page);
+    await handleDualLogin(page);
+    const result = await runPrefillDownload(page, job);
+    if (result?.artifactJson && acceptArtifact(result.artifactJson, result.source)) {
       return;
     }
   } catch {
@@ -286,11 +341,7 @@ async function downloadPrefill(
         const { readFile } = await import('node:fs/promises');
         const text = await readFile(path, 'utf8');
         if (text.trim().startsWith('{') || text.trim().startsWith('[')) {
-          store.apply(jobId, { type: 'SUCCESS' }, {
-            message: 'Prefill downloaded. Review every field before filing.',
-            artifactJson: text,
-          });
-          return;
+          if (acceptArtifact(text, 'download')) return;
         }
       }
     }
@@ -303,7 +354,7 @@ async function downloadPrefill(
     await escalateLive(
       jobId,
       live,
-      `Could not finish ${formLabel} prefill automatically. Complete File ITR → download prefill in live assist, then click Done.`,
+      `Could not finish ${formLabel} prefill automatically. Open e-File → Income Tax Return → Download Prefilled Data, pick AY, download JSON, then click Done.`,
     );
     return;
   }
@@ -343,17 +394,19 @@ async function tryFillLogin(
   if (!password) return 'missing_fields';
 
   const userSelectors = [
+    'input[placeholder*="User ID" i]',
     'input[name="userId"]',
     'input[name="userid"]',
     'input[id*="userId" i]',
     'input[id*="userid" i]',
-    'input[placeholder*="User ID" i]',
     'input[placeholder*="PAN" i]',
     'input[aria-label*="User ID" i]',
     'input[aria-label*="PAN" i]',
     'input[type="text"]',
   ];
   const passSelectors = [
+    '#loginPasswordField',
+    'input[name="loginPasswordField"]',
     'input[type="password"]',
     'input[name="password"]',
     'input[id*="pass" i]',
@@ -363,10 +416,20 @@ async function tryFillLogin(
   let userFilled = false;
   for (const sel of userSelectors) {
     const el = page.locator(sel).first();
-    if (await el.isVisible({ timeout: 2500 }).catch(() => false)) {
+    if (await el.isVisible({ timeout: 4000 }).catch(() => false)) {
       await el.fill(job.pan);
       userFilled = true;
       break;
+    }
+  }
+  if (!userFilled) {
+    // Last resort: go straight to SPA login.
+    await page.goto(PORTAL_LOGIN, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.waitForTimeout(2000);
+    const el = page.locator('input[placeholder*="User ID" i], input[type="text"]').first();
+    if (await el.isVisible({ timeout: 15_000 }).catch(() => false)) {
+      await el.fill(job.pan);
+      userFilled = true;
     }
   }
   if (!userFilled) return 'missing_fields';
@@ -391,19 +454,69 @@ async function tryFillLogin(
     return 'auth_failed';
   }
 
+  // Checkbox first — Angular Material keeps Continue disabled until it is checked.
+  await confirmSecureAccessMessage(page);
+
   let passFilled = false;
   for (const sel of passSelectors) {
     const el = page.locator(sel).first();
     if (await el.isVisible({ timeout: 4000 }).catch(() => false)) {
-      await el.fill(password);
+      await el.click();
+      await el.fill('');
+      // pressSequentially fires key events Angular Material needs to mark ng-valid.
+      await el.pressSequentially(password, { delay: 35 });
+      await el.blur().catch(() => undefined);
       passFilled = true;
       break;
     }
   }
   if (!passFilled) return 'missing_fields';
 
-  await clickContinue(page);
-  await page.waitForTimeout(1800);
+  // Re-assert checkbox in case password focus cleared it.
+  await confirmSecureAccessMessage(page);
+  // Give Angular forms a beat to enable Continue after checkbox + password.
+  await page.waitForTimeout(800);
+
+  // Wait until Continue is enabled, then click.
+  const continueBtn = page
+    .locator('button.large-button-primary', { hasText: /^Continue/i })
+    .or(page.getByRole('button', { name: /^continue/i }))
+    .first();
+  for (let i = 0; i < 16; i += 1) {
+    const visible = await continueBtn.isVisible({ timeout: 500 }).catch(() => false);
+    if (!visible) break;
+    const disabled =
+      (await continueBtn.getAttribute('disabled')) != null ||
+      (await continueBtn.getAttribute('aria-disabled')) === 'true' ||
+      (await continueBtn.isDisabled().catch(() => false));
+    if (!disabled) break;
+    if (i === 6) await confirmSecureAccessMessage(page);
+    await page.waitForTimeout(400);
+  }
+  await continueBtn.click({ force: true }).catch(() => clickContinue(page));
+
+  // Dual login: "Session already active" → click Login Here to take over.
+  await handleDualLogin(page);
+
+  // Wait for navigation away from the password step (OTP / dashboard).
+  for (let i = 0; i < 40; i += 1) {
+    await page.waitForTimeout(500);
+    await handleDualLogin(page);
+    if (await visibleAccountLocked(page)) return 'auth_failed';
+    if (await looksLikeOtp(page)) return 'ok';
+    if (await looksLoggedIn(page)) {
+      await dismissBlockingModals(page);
+      return 'ok';
+    }
+    const url = page.url();
+    // Only treat non-login URLs as success (never claim ok while still on /login*).
+    if (!/#\/login/i.test(url)) {
+      await dismissBlockingModals(page);
+      return 'ok';
+    }
+  }
+
+  if (await visibleAccountLocked(page)) return 'auth_failed';
 
   const afterPassword = await readPortalMessage(page);
   if (afterPassword && isPortalAuthFailure(afterPassword)) {
@@ -413,7 +526,160 @@ async function tryFillLogin(
     return 'auth_failed';
   }
 
-  return 'ok';
+  // Still on login/password — do not pretend success (outer flow escalates live).
+  return 'missing_fields';
+}
+
+async function confirmSecureAccessMessage(page: Page): Promise<void> {
+  // Stable ITD ids: #passwordCheckBox / #passwordCheckBox-input
+  const mat = page.locator('#passwordCheckBox');
+  const native = page.locator('#passwordCheckBox-input');
+  if (await mat.isVisible({ timeout: 2000 }).catch(() => false)) {
+    const checked = await native.isChecked().catch(() => false);
+    if (!checked) {
+      await mat.click({ force: true }).catch(() => undefined);
+      await page.waitForTimeout(200);
+    }
+    if (!(await native.isChecked().catch(() => false))) {
+      await page
+        .locator('label[for="passwordCheckBox-input"]')
+        .click({ force: true })
+        .catch(() => undefined);
+    }
+    return;
+  }
+
+  // ITD password step: "Please confirm your secure access message…"
+  const label = page.getByText(/confirm your secure access message/i).first();
+  if (await label.isVisible({ timeout: 1500 }).catch(() => false)) {
+    const row = label.locator(
+      'xpath=ancestor::*[contains(@class,"checkbox") or self::mat-checkbox or self::label][1]',
+    );
+    const box = row.locator('input[type="checkbox"], [role="checkbox"]').first();
+    if (await box.isVisible({ timeout: 800 }).catch(() => false)) {
+      const checked =
+        (await box.getAttribute('aria-checked')) === 'true' ||
+        (await box.isChecked().catch(() => false));
+      if (!checked) await box.click({ force: true }).catch(() => label.click());
+    } else {
+      await label.click().catch(() => undefined);
+    }
+    return;
+  }
+
+  const byLabel = page
+    .getByLabel(/secure access message|confirm your secure access/i)
+    .first();
+  if (await byLabel.isVisible({ timeout: 1000 }).catch(() => false)) {
+    const checked = await byLabel.isChecked().catch(() => false);
+    if (!checked) await byLabel.check({ force: true }).catch(() => byLabel.click());
+  }
+}
+
+/** Close post-login security / disclaimer / accidental logout prompts. */
+async function dismissBlockingModals(page: Page): Promise<void> {
+  for (let i = 0; i < 5; i += 1) {
+    // Accidental logout confirm — always choose No.
+    if (
+      await page
+        .getByText(/sure you want to Logout/i)
+        .first()
+        .isVisible({ timeout: 500 })
+        .catch(() => false)
+    ) {
+      await page
+        .getByRole('button', { name: /^no$/i })
+        .first()
+        .click({ force: true })
+        .catch(() => undefined);
+      await page.waitForTimeout(500);
+      continue;
+    }
+
+    const security = page.locator('#securityReasonPopup.modal.show, #securityReasonPopup.show');
+    if (await security.isVisible({ timeout: 500 }).catch(() => false)) {
+      const text = (await security.innerText().catch(() => '')) || '';
+      if (/logout/i.test(text)) {
+        await security
+          .getByRole('button', { name: /^no$/i })
+          .click({ force: true })
+          .catch(() => undefined);
+      } else {
+        const ok = security
+          .getByRole('button', { name: /ok|continue|close|got it|confirm|agree/i })
+          .first();
+        if (await ok.isVisible({ timeout: 600 }).catch(() => false)) {
+          await ok.click({ force: true }).catch(() => undefined);
+        } else {
+          await page.keyboard.press('Escape').catch(() => undefined);
+        }
+      }
+      await page.waitForTimeout(400);
+      continue;
+    }
+
+    const disclaimerConfirm = page.locator('#continueBtnNav, #confirmBtnFooter').first();
+    if (await disclaimerConfirm.isVisible({ timeout: 300 }).catch(() => false)) {
+      await disclaimerConfirm.click({ force: true }).catch(() => undefined);
+      await page.waitForTimeout(300);
+      continue;
+    }
+
+    const notif = page.locator('#efNotificationPopUp_continue');
+    if (await notif.isVisible({ timeout: 300 }).catch(() => false)) {
+      await notif.click({ force: true }).catch(() => undefined);
+      await page.waitForTimeout(300);
+      continue;
+    }
+    break;
+  }
+}
+
+/** EF00177 Session already active — Dual Login Detected dialog. */
+async function handleDualLogin(page: Page): Promise<boolean> {
+  const bodyText = (await page.locator('body').innerText().catch(() => '')) || '';
+  const dualInDom =
+    /Dual Login Detected/i.test(bodyText) ||
+    /session is currently active in another/i.test(bodyText);
+  const loginHereVisible = await page
+    .locator('button', { hasText: /login here/i })
+    .first()
+    .isVisible({ timeout: 800 })
+    .catch(() => false);
+  if (!dualInDom && !loginHereVisible) return false;
+
+  // Angular Material dialogs sometimes report not-visible while still on screen.
+  const clicked = await page.evaluate(() => {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const btn = buttons.find((b) => /login here/i.test((b.textContent || '').trim()));
+    if (!btn) return false;
+    (btn as HTMLButtonElement).click();
+    return true;
+  });
+  if (!clicked) {
+    const candidates = [
+      page.getByRole('button', { name: /^login here$/i }).first(),
+      page.locator('button.large-button-primary', { hasText: /login here/i }).first(),
+      page.locator('button', { hasText: /login here/i }).first(),
+    ];
+    for (const loginHere of candidates) {
+      if ((await loginHere.count().catch(() => 0)) > 0) {
+        await loginHere.click({ force: true }).catch(() => undefined);
+        break;
+      }
+    }
+  }
+  await page.waitForTimeout(2500);
+  const still =
+    /Dual Login Detected/i.test(
+      (await page.locator('body').innerText().catch(() => '')) || '',
+    ) &&
+    (await page
+      .locator('button', { hasText: /login here/i })
+      .first()
+      .isVisible({ timeout: 500 })
+      .catch(() => false));
+  return !still;
 }
 
 async function clickContinue(page: Page): Promise<void> {
@@ -444,11 +710,38 @@ async function openLoginIfNeeded(page: Page): Promise<void> {
 }
 
 async function readPortalMessage(page: Page): Promise<string | null> {
-  const html = (await page.content().catch(() => '')) || '';
-  const fromHtml = extractPortalMessage(html);
-  if (fromHtml) return fromHtml;
+  // Prefer visible dialog / alert text — SPA HTML embeds unused i18n lock copy.
+  const dialog = page
+    .locator('[role="alertdialog"], [role="alert"], .mat-mdc-dialog-container, mat-dialog-container, .mat-mdc-dialog-content, mat-dialog-content')
+    .first();
+  if (await dialog.isVisible({ timeout: 800 }).catch(() => false)) {
+    const dialogText = (await dialog.innerText().catch(() => '')) || '';
+    const fromDialog = extractPortalMessage(dialogText);
+    if (fromDialog) return fromDialog;
+  }
+
+  if (await visibleAccountLocked(page)) {
+    const t =
+      (await page
+        .getByText(/Your e-filing account has been locked/i)
+        .first()
+        .innerText()
+        .catch(() => '')) || '';
+    return t || 'Your e-filing account has been locked due to security reasons';
+  }
+
+  // Visible body text only for credential errors (not lock templates).
   const text = (await page.locator('body').innerText().catch(() => '')) || '';
-  return extractPortalMessage(text);
+  const fromText = extractPortalMessage(text);
+  if (fromText && !isPortalAccountLocked(fromText)) return fromText;
+  if (fromText && (await visibleAccountLocked(page))) return fromText;
+
+  return null;
+}
+
+async function visibleAccountLocked(page: Page): Promise<boolean> {
+  const loc = page.getByText(/Your e-filing account has been locked/i).first();
+  return loc.isVisible({ timeout: 800 }).catch(() => false);
 }
 
 async function tryFillOtp(page: Page, otp: string): Promise<boolean> {
@@ -491,30 +784,46 @@ async function waitForOtp(jobId: string, timeoutMs: number): Promise<string | nu
 }
 
 async function looksLikeOtp(page: Page): Promise<boolean> {
-  const text = ((await page.content().catch(() => '')) || '').toLowerCase();
-  return /otp|one.?time|verification code/.test(text);
+  if (/#\/login\/.*(otp|passcode)/i.test(page.url())) return true;
+  const otpField = page
+    .locator('input[name*="otp" i], input[id*="otp" i], input[placeholder*="OTP" i], input[autocomplete="one-time-code"]')
+    .first();
+  return otpField.isVisible({ timeout: 800 }).catch(() => false);
 }
 
 async function looksLikeCaptcha(page: Page): Promise<boolean> {
-  const text = ((await page.content().catch(() => '')) || '').toLowerCase();
-  return /captcha|recaptcha|hcaptcha|cf-turnstile/.test(text);
+  const frame = page.locator('iframe[src*="captcha" i], iframe[src*="recaptcha" i], iframe[src*="hcaptcha" i]').first();
+  if (await frame.isVisible({ timeout: 500 }).catch(() => false)) return true;
+  const text = (await page.locator('body').innerText().catch(() => '')) || '';
+  return /verify you are human|complete the captcha/i.test(text);
 }
 
 async function looksLikeBotWall(page: Page): Promise<boolean> {
-  const text = ((await page.content().catch(() => '')) || '').toLowerCase();
-  return /access denied|bot detection|unusual traffic|cloudflare/.test(text);
+  const text = (await page.locator('body').innerText().catch(() => '')) || '';
+  return /access denied|bot detection|unusual traffic|cloudflare/i.test(text);
 }
 
 async function looksLikeBadPassword(page: Page): Promise<boolean> {
-  const message = await readPortalMessage(page);
-  return Boolean(message && isPortalAuthFailure(message));
+  if (await visibleAccountLocked(page)) return true;
+  const invalid = page.getByText(/invalid credentials|incorrect password|wrong password/i).first();
+  return invalid.isVisible({ timeout: 600 }).catch(() => false);
 }
 
 async function looksLoggedIn(page: Page): Promise<boolean> {
-  const text = ((await page.content().catch(() => '')) || '').toLowerCase();
-  return /dashboard|logout|log out|my account|e-file|file income tax return/.test(
-    text,
+  const url = page.url();
+  if (/#\/login/i.test(url)) return false;
+  const logout = page.getByRole('link', { name: /log ?out/i }).or(
+    page.getByRole('button', { name: /log ?out/i }),
   );
+  const hasLogout = await logout.first().isVisible({ timeout: 800 }).catch(() => false);
+  const hasSession = await page
+    .getByText(/session time/i)
+    .first()
+    .isVisible({ timeout: 600 })
+    .catch(() => false);
+  // Require dashboard/e-File chrome — bare #/dashboard flashes are not enough.
+  if (/#\/dashboard/i.test(url) && (hasLogout || hasSession)) return true;
+  return hasLogout || hasSession;
 }
 
 // silence unused LIVE_WAIT if we later poll live; keep export for Mode B wait helper
