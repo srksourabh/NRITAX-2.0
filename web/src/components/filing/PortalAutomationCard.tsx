@@ -248,6 +248,22 @@ export function PortalAutomationCard({
 
   function ingestJob(next: PortalFetchPublicJob) {
     setJob(next);
+    // Never paint "succeeded" from the worker alone — only after fields are applied.
+    if (next.status === 'succeeded') {
+      if (!next.artifactJson) {
+        setPhase('failed');
+        const line =
+          'Portal reported success but returned no prefill JSON. Retry or upload JSON manually.';
+        setDetail(line);
+        onStatus(line);
+        lastNoticeStatusRef.current = 'failed';
+        return;
+      }
+      setPhase('downloading');
+      setDetail(humanStatus('downloading'));
+      applyArtifact(next.artifactJson, next.id);
+      return;
+    }
     setPhase(next.status);
     const line =
       next.message &&
@@ -263,9 +279,6 @@ export function PortalAutomationCard({
     if (statusChanged || isTerminalStatus(next.status)) {
       lastNoticeStatusRef.current = next.status;
       onStatus(line);
-    }
-    if (next.status === 'succeeded' && next.artifactJson) {
-      applyArtifact(next.artifactJson, next.id);
     }
   }
 
@@ -340,7 +353,8 @@ export function PortalAutomationCard({
           consentFetch: true,
           consentLiability: true,
         }),
-      });      const json = await readSoftJson(res);
+      });
+      const json = await readSoftJson(res);
       const next = asJob(json);
       if (!next) {
         announce(
@@ -523,16 +537,17 @@ export function PortalAutomationCard({
 
       <ol className="flex flex-wrap gap-2" aria-label="Automation progress">
         {STEPS.map((s, i) => {
-          const done = i < activeStep || phase === 'succeeded';
+          const done = i < activeStep && phase !== 'failed' && phase !== 'timed_out' && phase !== 'error';
           const current = i === activeStep && phase !== 'succeeded';
+          const allDone = phase === 'succeeded';
           return (
             <li
               key={s.id}
               className={cn(
                 'rounded-[var(--radius-sm)] px-2.5 py-1 text-[var(--caption)]',
-                done && 'bg-[var(--seal)] text-white',
-                current && 'bg-[var(--primary)] text-white',
-                !done && !current && 'bg-[var(--neutral-100)] text-[var(--text-muted)]',
+                (done || allDone) && 'bg-[var(--seal)] text-white',
+                current && !allDone && 'bg-[var(--primary)] text-white',
+                !done && !current && !allDone && 'bg-[var(--neutral-100)] text-[var(--text-muted)]',
               )}
             >
               {i + 1}. {s.label}

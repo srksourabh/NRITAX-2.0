@@ -133,7 +133,7 @@ async function tryCapturePrefillAfterDownloadClick(
   }
 
   const isPrefillResponse = (url: string) =>
-    /getPrefillCurrentYr|getPrefill|preFilled|pre-?fill/i.test(url) &&
+    /getPrefillCurrentYr/i.test(url) &&
     !/static\.incometax|i18n|chunk\/map|preLoginMenu/i.test(url);
 
   const apiPromise = page
@@ -292,10 +292,10 @@ function waitForPrefillApi(page: Page, timeout: number) {
   return page
     .waitForResponse(
       (res) =>
-        /getPrefillCurrentYr|getPrefill|prefill|preFilled|pre-?fill/i.test(res.url()) &&
+        /getPrefillCurrentYr/i.test(res.url()) &&
         !/static\.incometax|i18n|chunk\/map|preLoginMenu/i.test(res.url()) &&
         res.request().method() !== 'OPTIONS' &&
-        res.status() < 500,
+        res.status() < 400,
       { timeout },
     )
     .catch(() => null);
@@ -405,7 +405,8 @@ export function extractJsonArtifact(body: unknown): string | null {
     if (typeof nested === 'string' && nested.trim().startsWith('{')) {
       const inner = extractJsonArtifact(nested);
       if (inner) return inner;
-      return nested;
+      // Do not return arbitrary JSON strings — only confirmed prefill shapes.
+      continue;
     }
     if (nested && typeof nested === 'object') {
       const inner = extractJsonArtifact(nested);

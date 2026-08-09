@@ -16,6 +16,7 @@ import {
 } from './portal-messages.js';
 import { runPrefillDownload } from './file-itr-prefill.js';
 import { formTypeLabel } from './prefill-answers.js';
+import { validatePrefillArtifact } from './validate-prefill.js';
 
 const OTP_WAIT_MS = 5 * 60 * 1000;
 const LIVE_WAIT_MS = 8 * 60 * 1000;
@@ -131,7 +132,7 @@ export async function runBrowserbasePrefill(jobId: string): Promise<void> {
       await escalateLive(
         jobId,
         liveViewUrl,
-        'Could not locate login fields. Complete login in live assist, then click Done.',
+        'Login did not finish (password step, Dual Login, or missing fields). Click Login Here if shown, finish login in live assist, then click Done.',
       );
       return;
     }
@@ -299,14 +300,26 @@ async function downloadPrefill(
     message: `Downloading prefill JSON · AY ${job.assessmentYear} (${formLabel})…`,
   });
 
+  const acceptArtifact = (artifactJson: string, source: string): boolean => {
+    const check = validatePrefillArtifact(artifactJson, job.pan);
+    if (!check.ok) {
+      store.patch(jobId, {
+        message: `Downloaded JSON rejected (${check.reason}). Retrying…`,
+      });
+      return false;
+    }
+    store.apply(jobId, { type: 'SUCCESS' }, {
+      message: `Prefill downloaded (${source}, ${check.kind}, ${check.bytes} bytes) for ${formLabel}. Review every field before filing.`,
+      artifactJson,
+    });
+    return true;
+  };
+
   try {
     await dismissBlockingModals(page);
+    await handleDualLogin(page);
     const result = await runPrefillDownload(page, job);
-    if (result?.artifactJson) {
-      store.apply(jobId, { type: 'SUCCESS' }, {
-        message: `Prefill downloaded (${result.source}) for ${formLabel}. Review every field before filing.`,
-        artifactJson: result.artifactJson,
-      });
+    if (result?.artifactJson && acceptArtifact(result.artifactJson, result.source)) {
       return;
     }
   } catch {
@@ -328,11 +341,7 @@ async function downloadPrefill(
         const { readFile } = await import('node:fs/promises');
         const text = await readFile(path, 'utf8');
         if (text.trim().startsWith('{') || text.trim().startsWith('[')) {
-          store.apply(jobId, { type: 'SUCCESS' }, {
-            message: 'Prefill downloaded. Review every field before filing.',
-            artifactJson: text,
-          });
-          return;
+          if (acceptArtifact(text, 'download')) return;
         }
       }
     }
@@ -490,7 +499,7 @@ async function tryFillLogin(
   await handleDualLogin(page);
 
   // Wait for navigation away from the password step (OTP / dashboard).
-  for (let i = 0; i < 24; i += 1) {
+  for (let i = 0; i < 40; i += 1) {
     await page.waitForTimeout(500);
     await handleDualLogin(page);
     if (await visibleAccountLocked(page)) return 'auth_failed';
@@ -500,26 +509,25 @@ async function tryFillLogin(
       return 'ok';
     }
     const url = page.url();
-    if (!/#\/login(\/password)?\/?$/i.test(url) && !/#\/login$/i.test(url)) {
-      if (!/#\/login/i.test(url)) {
-        await dismissBlockingModals(page);
-        return 'ok';
-      }
+    // Only treat non-login URLs as success (never claim ok while still on /login*).
+    if (!/#\/login/i.test(url)) {
+      await dismissBlockingModals(page);
+      return 'ok';
     }
   }
 
   if (await visibleAccountLocked(page)) return 'auth_failed';
 
   const afterPassword = await readPortalMessage(page);
-  if (afterPassword && isPortalAuthFailure(afterPassword) && !/#\/login\/password/i.test(page.url())) {
+  if (afterPassword && isPortalAuthFailure(afterPassword)) {
     return 'auth_failed';
   }
   if (await looksLikeBadPassword(page)) {
     return 'auth_failed';
   }
 
-  // Still on password with no clear visible error — outer flow can escalate live.
-  return 'ok';
+  // Still on login/password — do not pretend success (outer flow escalates live).
+  return 'missing_fields';
 }
 
 async function confirmSecureAccessMessage(page: Page): Promise<void> {
@@ -629,17 +637,49 @@ async function dismissBlockingModals(page: Page): Promise<void> {
 
 /** EF00177 Session already active — Dual Login Detected dialog. */
 async function handleDualLogin(page: Page): Promise<boolean> {
-  const dual =
-    (await page.getByText(/Dual Login Detected/i).isVisible({ timeout: 600 }).catch(() => false)) ||
-    (await page.getByText(/session is currently active in another/i).isVisible({ timeout: 400 }).catch(() => false));
-  if (!dual) return false;
-  const loginHere = page.getByRole('button', { name: /login here/i }).first();
-  if (await loginHere.isVisible({ timeout: 1500 }).catch(() => false)) {
-    await loginHere.click({ force: true }).catch(() => undefined);
-    await page.waitForTimeout(2000);
+  const bodyText = (await page.locator('body').innerText().catch(() => '')) || '';
+  const dualInDom =
+    /Dual Login Detected/i.test(bodyText) ||
+    /session is currently active in another/i.test(bodyText);
+  const loginHereVisible = await page
+    .locator('button', { hasText: /login here/i })
+    .first()
+    .isVisible({ timeout: 800 })
+    .catch(() => false);
+  if (!dualInDom && !loginHereVisible) return false;
+
+  // Angular Material dialogs sometimes report not-visible while still on screen.
+  const clicked = await page.evaluate(() => {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const btn = buttons.find((b) => /login here/i.test((b.textContent || '').trim()));
+    if (!btn) return false;
+    (btn as HTMLButtonElement).click();
     return true;
+  });
+  if (!clicked) {
+    const candidates = [
+      page.getByRole('button', { name: /^login here$/i }).first(),
+      page.locator('button.large-button-primary', { hasText: /login here/i }).first(),
+      page.locator('button', { hasText: /login here/i }).first(),
+    ];
+    for (const loginHere of candidates) {
+      if ((await loginHere.count().catch(() => 0)) > 0) {
+        await loginHere.click({ force: true }).catch(() => undefined);
+        break;
+      }
+    }
   }
-  return false;
+  await page.waitForTimeout(2500);
+  const still =
+    /Dual Login Detected/i.test(
+      (await page.locator('body').innerText().catch(() => '')) || '',
+    ) &&
+    (await page
+      .locator('button', { hasText: /login here/i })
+      .first()
+      .isVisible({ timeout: 500 })
+      .catch(() => false));
+  return !still;
 }
 
 async function clickContinue(page: Page): Promise<void> {
@@ -771,14 +811,19 @@ async function looksLikeBadPassword(page: Page): Promise<boolean> {
 
 async function looksLoggedIn(page: Page): Promise<boolean> {
   const url = page.url();
-  if (/#\/dashboard/i.test(url)) return true;
   if (/#\/login/i.test(url)) return false;
   const logout = page.getByRole('link', { name: /log ?out/i }).or(
     page.getByRole('button', { name: /log ?out/i }),
   );
-  if (await logout.first().isVisible({ timeout: 600 }).catch(() => false)) return true;
-  const profile = page.getByText(/session time/i).first();
-  return profile.isVisible({ timeout: 600 }).catch(() => false);
+  const hasLogout = await logout.first().isVisible({ timeout: 800 }).catch(() => false);
+  const hasSession = await page
+    .getByText(/session time/i)
+    .first()
+    .isVisible({ timeout: 600 })
+    .catch(() => false);
+  // Require dashboard/e-File chrome — bare #/dashboard flashes are not enough.
+  if (/#\/dashboard/i.test(url) && (hasLogout || hasSession)) return true;
+  return hasLogout || hasSession;
 }
 
 // silence unused LIVE_WAIT if we later poll live; keep export for Mode B wait helper
