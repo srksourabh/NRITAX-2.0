@@ -12,6 +12,11 @@ import {
   type PortalFetchPublicJob,
   type PortalFetchStatus,
 } from '@/lib/portal-fetch/types';
+import {
+  buildPrefillEvidence,
+  withAisEvidence,
+  type PortalFetchEvidence,
+} from '@/lib/portal-fetch/evidence';
 import { readFilingSession } from '@/lib/session/filing-session';
 import { cn } from '@/lib/cn';
 
@@ -158,6 +163,7 @@ export function PortalAutomationCard({
   setActiveId,
   onStatus,
   onFormChange,
+  onEvidence,
   sessionSeed,
   autoStart = false,
 }: {
@@ -168,6 +174,7 @@ export function PortalAutomationCard({
   onStatus: (message: string | null) => void;
   /** Switch the wizard schedules when prefill is for a different ITR. */
   onFormChange?: (form: FormType) => void;
+  onEvidence?: (evidence: PortalFetchEvidence) => void;
   sessionSeed?: {
     pan?: string;
     name?: string;
@@ -252,17 +259,35 @@ export function PortalAutomationCard({
       }
       let nextData = result.data;
       let aisNote = '';
+      let evidence = buildPrefillEvidence({
+        pan: result.pan || expectPan,
+        assessmentYear,
+        form: result.form,
+        matched: result.matched,
+        inventory: result.inventory ?? null,
+        deviceFileName: result.deviceFileName,
+        kind: result.kind,
+        jobId,
+      });
       if (ais) {
         const appliedAis = saveAndApplyAisArtifact({
           ais,
-          pan: expectPan || '',
+          pan: expectPan || result.pan || '',
           form: result.form,
           assessmentYear,
           data: nextData,
         });
         nextData = appliedAis.data;
         aisNote = appliedAis.note;
+        evidence = withAisEvidence(evidence, {
+          kind: appliedAis.kind,
+          deviceFileName: appliedAis.deviceFileName,
+          appliedFields: appliedAis.appliedFields,
+          mapped: appliedAis.mapped,
+          summary: appliedAis.summary,
+        });
       }
+      onEvidence?.(evidence);
       onFormChange?.(result.form);
       setData(nextData);
       appliedRef.current = jobId;

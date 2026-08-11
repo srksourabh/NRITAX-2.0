@@ -22,7 +22,15 @@ export function saveAndApplyAisArtifact(input: {
   form: FormType;
   assessmentYear: string;
   data: ReturnData;
-}): { data: ReturnData; note: string } {
+}): {
+  data: ReturnData;
+  note: string;
+  deviceFileName: string;
+  kind: NonNullable<PortalFetchPublicJob['aisArtifact']>['kind'];
+  appliedFields: string[];
+  mapped: boolean;
+  summary: string;
+} {
   const { ais, pan, form, assessmentYear } = input;
   let data = input.data;
   const fy = fyFromAy(assessmentYear);
@@ -52,11 +60,24 @@ export function saveAndApplyAisArtifact(input: {
     const parsed = tryParseAisJsonText(text);
     if (parsed) {
       const applied = applyAisJsonToReturn(data, parsed, form);
-      return { data: applied.data, note: ` ${applied.message}` };
+      return {
+        data: applied.data,
+        note: ` ${applied.message}`,
+        deviceFileName: jsonName,
+        kind: ais.kind,
+        appliedFields: applied.applied,
+        mapped: applied.applied.length > 0,
+        summary: applied.message,
+      };
     }
     return {
       data,
       note: ` AIS JSON saved on your device as ${jsonName}. Could not auto-map — fill Schedule OS by hand if needed.`,
+      deviceFileName: jsonName,
+      kind: ais.kind,
+      appliedFields: [],
+      mapped: false,
+      summary: 'AIS JSON saved; could not auto-map (encrypted utility JSON or unknown shape).',
     };
   }
 
@@ -67,5 +88,10 @@ export function saveAndApplyAisArtifact(input: {
   return {
     data,
     note: ` AIS ${ais.kind.toUpperCase()} saved on your device as ${fileName}.`,
+    deviceFileName: fileName,
+    kind: ais.kind,
+    appliedFields: [],
+    mapped: false,
+    summary: `AIS ${ais.kind.toUpperCase()} saved on your device (not mapped into fields).`,
   };
 }

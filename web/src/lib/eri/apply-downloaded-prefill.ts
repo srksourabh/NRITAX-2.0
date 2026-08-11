@@ -14,6 +14,7 @@ import {
   inventoryPortalPrefill,
   isPortalPrefillShape,
   portalPrefillToPayload,
+  type PortalPrefillInventory,
 } from '@/lib/eri/portal-prefill-adapter';
 import type { FormType, ReturnData } from '@/lib/itr/types';
 import {
@@ -31,6 +32,8 @@ export type ApplyDownloadedPrefillResult = {
   /** Set when the raw artifact was offered as a browser download. */
   savedToDevice?: boolean;
   deviceFileName?: string;
+  pan?: string;
+  inventory?: PortalPrefillInventory | null;
 };
 
 export function applyDownloadedPrefill(
@@ -103,6 +106,8 @@ export function applyDownloadedPrefill(
           : `Prefill downloaded for ${form}, but none of its fields matched. ${describePortalPrefillInventory(inv)}`) +
         deviceNote,
       kind: 'portal',
+      pan: payload.pan || options.expectPan || '',
+      inventory: inv,
       ...device,
     };
   }
@@ -134,6 +139,8 @@ export function applyDownloadedPrefill(
         : `Prefill downloaded for ${imported.form}, but none of its fields matched. Upload JSON manually or use live assist.`) +
       deviceNote,
     kind: 'file',
+    pan: imported.pan || options.expectPan || '',
+    inventory: null,
     ...device,
   };
 }

@@ -12,6 +12,7 @@ import {
 import { FormSelectionStep } from '@/components/filing/FormSelectionStep';
 import { JuktiYuktiPanel } from '@/components/filing/JuktiYuktiPanel';
 import { PortalAutomationCard } from '@/components/filing/PortalAutomationCard';
+import { PortalFetchEvidencePanel } from '@/components/filing/PortalFetchEvidencePanel';
 import { PortalUploadPanel } from '@/components/filing/PortalUploadPanel';
 import { PostValidatePanel } from '@/components/filing/PostValidatePanel';
 import { RegimeComparePanel } from '@/components/filing/RegimeComparePanel';
@@ -19,17 +20,16 @@ import { RegimeStatusBanner } from '@/components/filing/RegimeStatusBanner';
 import { ResidencyStep } from '@/components/filing/ResidencyStep';
 import { AppShell } from '@/components/shell/AppShell';
 import { cn } from '@/lib/cn';
+import { blankOpenReturn } from '@/lib/filing/blank-open';
 import { clearedReturn } from '@/lib/filing/clear-return';
 import { buildReturnJson } from '@/lib/itr/build-json';
 import { fieldHelpText, isImportantField } from '@/lib/itr/field-help';
 import { ITR2_SCHEDULES } from '@/lib/itr/itr2';
 import { ITR3_SCHEDULES } from '@/lib/itr/itr3';
 import type { ResidencyFacts } from '@/lib/itr/residency';
-import { residencyLabel } from '@/lib/itr/residency';
 import { sampleForForm } from '@/lib/itr/samples/sample-for-form';
 import {
   ASSESSMENT_YEAR,
-  emptyReturn,
   type FieldDef,
   type FieldValue,
   type FormType,
@@ -42,13 +42,11 @@ import {
 } from '@/lib/itr/types';
 import { isVisible } from '@/lib/itr/validate';
 import { validateReturnStaged, type StagedValidationReport } from '@/lib/itr/validate-staged';
+import type { PortalFetchEvidence } from '@/lib/portal-fetch/evidence';
 import {
   readFilingSession,
-  splitFullName,
   type FilingSession,
 } from '@/lib/session/filing-session';
-import { readPrefillArtifact } from '@/lib/session/prefill-artifact';
-import { applyDownloadedPrefill } from '@/lib/eri/apply-downloaded-prefill';
 
 type Step = 'choose' | 'residency' | 'file' | 'regime';
 
@@ -58,23 +56,6 @@ function scrollToId(id: string) {
   window.setTimeout(() => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, 100);
-}
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function blankReturn(form: FormType): ReturnData {
-  return emptyReturn({
-    form,
-    assessmentYear: ASSESSMENT_YEAR,
-    regime: 'new',
-    status: 'I',
-    residentialStatus: 'NRI',
-    filingSection: '139(1)',
-    filingDate: todayIso(),
-    dueDate: '2026-07-31',
-  });
 }
 
 function schedulesFor(form: FormType): readonly ScheduleDef[] {
@@ -101,18 +82,6 @@ function inputType(field: FieldDef): string {
 function panFromReturn(data: ReturnData): string {
   const raw = data.fields['GEN.pan'] ?? data.fields['GEN.PAN'] ?? '';
   return String(raw).trim().toUpperCase();
-}
-
-function formatSavedAt(iso: string | undefined): string {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleString(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
-  } catch {
-    return iso;
-  }
 }
 
 function fieldFilled(value: FieldValue | undefined): boolean {
@@ -144,7 +113,7 @@ export function FilingWizard() {
   const [step, setStep] = useState<Step>('choose');
   const [picked, setPicked] = useState<FormType | null>(null);
   const [form, setForm] = useState<FormType>('ITR2');
-  const [data, setData] = useState<ReturnData>(() => blankReturn('ITR2'));
+  const [data, setData] = useState<ReturnData>(() => blankOpenReturn('ITR2'));
   const [activeId, setActiveId] = useState('GEN');
   const [notice, setNotice] = useState<string | null>(null);
   const [report, setReport] = useState<ValidationReport | null>(null);
@@ -155,9 +124,10 @@ export function FilingWizard() {
   const [draftBusy, setDraftBusy] = useState(false);
   const [filingSession, setFilingSession] = useState<FilingSession | null>(null);
   const [autoPrefill, setAutoPrefill] = useState(false);
+  const [fetchEvidence, setFetchEvidence] = useState<PortalFetchEvidence | null>(null);
+  const [fetchGeneration, setFetchGeneration] = useState(0);
   const skipAutosaveRef = useRef(false);
   const sessionAppliedRef = useRef(false);
-  const artifactAppliedRef = useRef(false);
   const selectingScheduleRef = useRef(false);
 
   const schedules = useMemo(() => schedulesFor(form), [form]);
@@ -180,38 +150,6 @@ export function FilingWizard() {
       setStep('residency');
     }
   }, []);
-
-  // Re-apply session-cached portal JSON after refresh (when the form is still empty).
-  useEffect(() => {
-    if (step !== 'file' || artifactAppliedRef.current) return;
-    const cached = readPrefillArtifact();
-    if (!cached?.artifactJson) return;
-    const panFilled = String(data.fields['GEN.PAN'] ?? data.fields['GEN.pan'] ?? '').trim();
-    if (panFilled) {
-      artifactAppliedRef.current = true;
-      return;
-    }
-    try {
-      const result = applyDownloadedPrefill(data, cached.artifactJson, {
-        form: cached.form || form,
-        expectPan: cached.pan || filingSession?.pan,
-        assessmentYear: cached.assessmentYear || ASSESSMENT_YEAR,
-        cache: false,
-      });
-      if (result.matched > 0) {
-        artifactAppliedRef.current = true;
-        setForm(result.form);
-        setPicked(result.form);
-        setData(result.data);
-        setNotice(result.message);
-        setActiveId('GEN');
-      }
-    } catch {
-      /* leave blank; user can re-fetch */
-    }
-    // Intentional: run when entering file with empty identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, form]);
 
   // Keep left-nav highlight in sync with scroll position on the continuous form.
   useEffect(() => {
@@ -291,27 +229,6 @@ export function FilingWizard() {
     scrollToId('post-validate-panel');
   }
 
-  async function loadDraftFor(
-    next: FormType,
-  ): Promise<{ data: ReturnData; updatedAt?: string } | null> {
-    try {
-      const qs = new URLSearchParams({
-        assessmentYear: ASSESSMENT_YEAR,
-        form: next,
-      });
-      const res = await fetch(`/api/filing?${qs.toString()}`);
-      if (res.status === 401) return null;
-      const json = (await res.json()) as {
-        ok?: boolean;
-        filing?: { data: ReturnData; updatedAt?: string } | null;
-      };
-      if (!json.ok || !json.filing?.data) return null;
-      return { data: json.filing.data, updatedAt: json.filing.updatedAt };
-    } catch {
-      return null;
-    }
-  }
-
   async function persistDraft(
     current: ReturnData,
   ): Promise<{ ok: boolean; message: string }> {
@@ -364,75 +281,24 @@ export function FilingWizard() {
     setForm(next);
     setActiveId('GEN');
     setReport(null);
+    setStaged(null);
+    setJsonDownloaded(false);
     setDraftStatus('idle');
     setDraftMessage(null);
+    setFetchEvidence(null);
+    setFetchGeneration((n) => n + 1);
     skipAutosaveRef.current = true;
 
-    const blank = blankReturn(next);
-    const session = filingSession ?? readFilingSession();
-    if (session) {
-      const { first, surname } = splitFullName(session.fullName);
-      blank.fields['GEN.FirstName'] = first;
-      blank.fields['GEN.SurNameOrOrgName'] = surname;
-      blank.fields['GEN.firstName'] = first;
-      blank.fields['GEN.surname'] = surname;
-      blank.fields['GEN.PAN'] = session.pan;
-      blank.fields['GEN.pan'] = session.pan;
-      if (session.dob) {
-        blank.fields['GEN.DOB'] = session.dob;
-        blank.fields['GEN.dob'] = session.dob;
-      }
-      if (session.mobile) {
-        blank.fields['GEN.MobileNo'] = session.mobile;
-        blank.fields['GEN.mobile'] = session.mobile;
-      }
-    }
-    if (residency) {
-      blank.meta.residentialStatus = residency.status;
-      blank.meta.residencyFacts = residency.facts;
-      blank.fields['GEN.resStatus'] = residency.status;
-      blank.fields['GEN.ResidentialStatus'] = residency.status;
-    }
+    const blank = blankOpenReturn(next, residency);
     setData(blank);
     setStep('file');
 
-    const restored = await loadDraftFor(next);
-    if (restored) {
-      const merged = restored.data;
-      if (session) {
-        const { first, surname } = splitFullName(session.fullName);
-        merged.fields = {
-          ...merged.fields,
-          'GEN.FirstName': merged.fields['GEN.FirstName'] || first,
-          'GEN.SurNameOrOrgName': merged.fields['GEN.SurNameOrOrgName'] || surname,
-          'GEN.PAN': merged.fields['GEN.PAN'] || session.pan,
-          'GEN.pan': merged.fields['GEN.pan'] || session.pan,
-          ...(session.dob
-            ? {
-                'GEN.DOB': merged.fields['GEN.DOB'] || session.dob,
-                'GEN.dob': merged.fields['GEN.dob'] || session.dob,
-              }
-            : {}),
-        };
-      }
-      setData(merged);
-      const when = formatSavedAt(restored.updatedAt);
-      setNotice(
-        when
-          ? `Draft restored · saved ${when}. Portal automation uses your session password when available.`
-          : 'Draft restored. Portal automation uses your session password when available.',
-      );
-      setDraftStatus('saved');
-      setDraftMessage(when ? `Draft saved · ${when}` : 'Draft restored');
-    } else {
-      setNotice(
-        session?.password
-          ? `Identity loaded from your session. Browser automation will fetch prefill next — complete OTP if asked.`
-          : residency
-            ? `Residential status set to ${residencyLabel(residency.status)}. Helpers are optional — enter particulars by hand anytime.`
-            : 'Helpers are optional. Skip prefill anytime and enter particulars by hand.',
-      );
-    }
+    const session = filingSession ?? readFilingSession();
+    setNotice(
+      session?.password
+        ? 'Form opened blank. Portal automation will fetch prefill JSON and AIS next — complete OTP if asked.'
+        : 'Form opened blank. Enter e-Filing password on the portal card to fetch prefill and AIS, or fill by hand.',
+    );
 
     window.setTimeout(() => {
       skipAutosaveRef.current = false;
@@ -582,6 +448,7 @@ export function FilingWizard() {
     setReport(null);
     setStaged(null);
     setJsonDownloaded(false);
+    setFetchEvidence(null);
     setActiveId('GEN');
     setDraftStatus('idle');
     setDraftMessage(null);
@@ -679,7 +546,9 @@ export function FilingWizard() {
         dob: filingSession.dob,
         password: filingSession.password,
         mobile: filingSession.mobile,
-        consent: filingSession.consentAutomation,
+        consent: Boolean(
+          filingSession.consentAutomation || filingSession.password,
+        ),
         assessmentYear: filingSession.assessmentYear,
         formType: filingSession.form,
         politicallyExposed: filingSession.politicallyExposed,
@@ -757,18 +626,19 @@ export function FilingWizard() {
 
       <div className="mt-4 space-y-4 sm:mt-5 sm:space-y-5">
         <PortalAutomationCard
-          key={filingSession?.savedAt ?? 'no-session'}
+          key={`${filingSession?.savedAt ?? 'no-session'}-${fetchGeneration}`}
           form={form}
           data={data}
           setData={setData}
           setActiveId={setActiveId}
           onStatus={setNotice}
+          onEvidence={setFetchEvidence}
           onFormChange={(next) => {
             setForm(next);
             setPicked(next);
           }}
           sessionSeed={sessionSeed}
-          autoStart={autoPrefill && Boolean(filingSession?.password)}
+          autoStart={Boolean(filingSession?.password) || autoPrefill}
         />
 
         {notice ? (
@@ -820,13 +690,15 @@ export function FilingWizard() {
                 })}
               </div>
             </nav>
-            <div className="hidden lg:block">
+            <div className="hidden space-y-3 lg:block">
+              <PortalFetchEvidencePanel evidence={fetchEvidence} />
               <JuktiYuktiPanel form={form} data={data} schedule={active} />
             </div>
           </aside>
 
           <div className="min-w-0 space-y-5 lg:space-y-6">
-            <div className="lg:hidden">
+            <div className="space-y-3 lg:hidden">
+              <PortalFetchEvidencePanel evidence={fetchEvidence} />
               <JuktiYuktiPanel form={form} data={data} schedule={active} />
             </div>
 

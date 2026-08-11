@@ -11,6 +11,11 @@ import {
   type PortalFetchPublicJob,
   type PortalFetchStatus,
 } from '@/lib/portal-fetch/types';
+import {
+  buildPrefillEvidence,
+  withAisEvidence,
+  type PortalFetchEvidence,
+} from '@/lib/portal-fetch/evidence';
 
 type SoftJson = {
   ok: boolean;
@@ -116,6 +121,7 @@ export function PortalFetchPanel({
   setData,
   setActiveId,
   setNotice,
+  onEvidence,
   sessionSeed,
   autoStart = false,
 }: {
@@ -124,6 +130,7 @@ export function PortalFetchPanel({
   setData: (next: ReturnData | ((prev: ReturnData) => ReturnData)) => void;
   setActiveId: (id: string) => void;
   setNotice: (message: string | null) => void;
+  onEvidence?: (evidence: PortalFetchEvidence) => void;
   sessionSeed?: {
     pan?: string;
     name?: string;
@@ -176,7 +183,8 @@ export function PortalFetchPanel({
   ) {
     if (appliedArtifactRef.current === jobId) return;
     try {
-      const expectPan = genIdentity(dataRef.current).pan || undefined;
+      const expectPan =
+        genIdentity(dataRef.current).pan || sessionSeed?.pan || undefined;
       const result = applyDownloadedPrefill(dataRef.current, artifactJson, {
         form,
         expectPan,
@@ -185,17 +193,35 @@ export function PortalFetchPanel({
       });
       let nextData = result.data;
       let aisNote = '';
+      let evidence = buildPrefillEvidence({
+        pan: result.pan || expectPan,
+        assessmentYear: ASSESSMENT_YEAR,
+        form: result.form,
+        matched: result.matched,
+        inventory: result.inventory ?? null,
+        deviceFileName: result.deviceFileName,
+        kind: result.kind,
+        jobId,
+      });
       if (ais) {
         const appliedAis = saveAndApplyAisArtifact({
           ais,
-          pan: expectPan || '',
+          pan: expectPan || result.pan || '',
           form: result.form,
           assessmentYear: ASSESSMENT_YEAR,
           data: nextData,
         });
         nextData = appliedAis.data;
         aisNote = appliedAis.note;
+        evidence = withAisEvidence(evidence, {
+          kind: appliedAis.kind,
+          deviceFileName: appliedAis.deviceFileName,
+          appliedFields: appliedAis.appliedFields,
+          mapped: appliedAis.mapped,
+          summary: appliedAis.summary,
+        });
       }
+      onEvidence?.(evidence);
       setData(nextData);
       appliedArtifactRef.current = jobId;
       setActiveId('GEN');
