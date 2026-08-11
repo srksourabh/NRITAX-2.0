@@ -16,6 +16,10 @@ import {
   portalPrefillToPayload,
 } from '@/lib/eri/portal-prefill-adapter';
 import type { FormType, ReturnData } from '@/lib/itr/types';
+import {
+  portalPrefillDeviceFileName,
+  saveTextToDevice,
+} from '@/lib/files/save-to-device';
 import { writePrefillArtifact } from '@/lib/session/prefill-artifact';
 
 export type ApplyDownloadedPrefillResult = {
@@ -24,6 +28,9 @@ export type ApplyDownloadedPrefillResult = {
   matched: number;
   message: string;
   kind: 'portal' | 'file';
+  /** Set when the raw artifact was offered as a browser download. */
+  savedToDevice?: boolean;
+  deviceFileName?: string;
 };
 
 export function applyDownloadedPrefill(
@@ -34,6 +41,8 @@ export function applyDownloadedPrefill(
     expectPan?: string;
     assessmentYear: string;
     cache?: boolean;
+    /** When true, also download the raw JSON to the user's device. */
+    saveToDevice?: boolean;
   },
 ): ApplyDownloadedPrefillResult {
   let parsed: unknown;
@@ -42,6 +51,17 @@ export function applyDownloadedPrefill(
   } catch {
     throw new PrefillFileError('That file is not JSON we can read.', 'NOT_JSON');
   }
+
+  const saveDevice = (pan: string, form: FormType): { savedToDevice: boolean; deviceFileName: string } | undefined => {
+    if (!options.saveToDevice) return undefined;
+    const deviceFileName = portalPrefillDeviceFileName({
+      pan,
+      assessmentYear: options.assessmentYear,
+      form,
+    });
+    saveTextToDevice(artifactJson, deviceFileName);
+    return { savedToDevice: true, deviceFileName };
+  };
 
   if (isPortalPrefillShape(parsed)) {
     const payload = portalPrefillToPayload(parsed, {
@@ -66,6 +86,10 @@ export function applyDownloadedPrefill(
         savedAt: new Date().toISOString(),
       });
     }
+    const device = saveDevice(payload.pan || options.expectPan || '', form);
+    const deviceNote = device
+      ? ` Also saved ${device.deviceFileName} to your device.`
+      : '';
     return {
       data: {
         ...data,
@@ -74,10 +98,12 @@ export function applyDownloadedPrefill(
       form,
       matched: applied.length,
       message:
-        applied.length > 0
+        (applied.length > 0
           ? `Inserted ${applied.length} prefill values into your ${form} form. ${describePortalPrefillInventory(inv)}`
-          : `Prefill downloaded for ${form}, but none of its fields matched. ${describePortalPrefillInventory(inv)}`,
+          : `Prefill downloaded for ${form}, but none of its fields matched. ${describePortalPrefillInventory(inv)}`) +
+        deviceNote,
       kind: 'portal',
+      ...device,
     };
   }
 
@@ -94,14 +120,20 @@ export function applyDownloadedPrefill(
       savedAt: new Date().toISOString(),
     });
   }
+  const device = saveDevice(imported.pan || options.expectPan || '', imported.form);
+  const deviceNote = device
+    ? ` Also saved ${device.deviceFileName} to your device.`
+    : '';
   return {
     data: applyPrefillToReturn(prev, imported),
     form: imported.form,
     matched: imported.matched,
     message:
-      imported.matched > 0
+      (imported.matched > 0
         ? `Inserted ${imported.matched} prefill values into your ${imported.form} form (AY ${options.assessmentYear}). Review the continuous form and add anything the portal left blank.`
-        : `Prefill downloaded for ${imported.form}, but none of its fields matched. Upload JSON manually or use live assist.`,
+        : `Prefill downloaded for ${imported.form}, but none of its fields matched. Upload JSON manually or use live assist.`) +
+      deviceNote,
     kind: 'file',
+    ...device,
   };
 }

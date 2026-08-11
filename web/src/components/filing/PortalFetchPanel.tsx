@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { PrefillFileError } from '@/lib/eri/prefill-file';
 import { applyDownloadedPrefill } from '@/lib/eri/apply-downloaded-prefill';
+import { saveAndApplyAisArtifact } from '@/lib/eri/save-and-apply-ais';
 import { ASSESSMENT_YEAR, type FormType, type ReturnData } from '@/lib/itr/types';
 import {
   isTerminalStatus,
@@ -70,6 +71,28 @@ function asJob(json: SoftJson): PortalFetchPublicJob | null {
   if (!json.ok || typeof json.id !== 'string' || typeof json.status !== 'string') {
     return null;
   }
+  const rawAis = json.aisArtifact;
+  let aisArtifact: PortalFetchPublicJob['aisArtifact'];
+  if (rawAis && typeof rawAis === 'object' && !Array.isArray(rawAis)) {
+    const enc = (rawAis as { encoding?: string }).encoding;
+    const content = (rawAis as { content?: string }).content;
+    const kind = (rawAis as { kind?: string }).kind;
+    if (
+      (enc === 'utf8' || enc === 'base64') &&
+      typeof content === 'string' &&
+      (kind === 'json' || kind === 'zip' || kind === 'pdf' || kind === 'bin')
+    ) {
+      aisArtifact = {
+        encoding: enc,
+        content,
+        kind,
+        fileNameHint:
+          typeof (rawAis as { fileNameHint?: string }).fileNameHint === 'string'
+            ? (rawAis as { fileNameHint: string }).fileNameHint
+            : undefined,
+      };
+    }
+  }
   return {
     id: json.id,
     status: json.status as PortalFetchStatus,
@@ -79,6 +102,7 @@ function asJob(json: SoftJson): PortalFetchPublicJob | null {
     liveViewUrl: typeof json.liveViewUrl === 'string' ? json.liveViewUrl : undefined,
     artifactJson:
       typeof json.artifactJson === 'string' ? json.artifactJson : undefined,
+    aisArtifact,
   };
 }
 
@@ -145,7 +169,11 @@ export function PortalFetchPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, canStart]);
 
-  function applyArtifact(artifactJson: string, jobId: string) {
+  function applyArtifact(
+    artifactJson: string,
+    jobId: string,
+    ais?: PortalFetchPublicJob['aisArtifact'],
+  ) {
     if (appliedArtifactRef.current === jobId) return;
     try {
       const expectPan = genIdentity(dataRef.current).pan || undefined;
@@ -153,13 +181,27 @@ export function PortalFetchPanel({
         form,
         expectPan,
         assessmentYear: ASSESSMENT_YEAR,
+        saveToDevice: true,
       });
-      setData(result.data);
+      let nextData = result.data;
+      let aisNote = '';
+      if (ais) {
+        const appliedAis = saveAndApplyAisArtifact({
+          ais,
+          pan: expectPan || '',
+          form: result.form,
+          assessmentYear: ASSESSMENT_YEAR,
+          data: nextData,
+        });
+        nextData = appliedAis.data;
+        aisNote = appliedAis.note;
+      }
+      setData(nextData);
       appliedArtifactRef.current = jobId;
       setActiveId('GEN');
       setPassword('');
       setOtp('');
-      setNotice(result.message);
+      setNotice(`${result.message}${aisNote}`);
       requestAnimationFrame(() => {
         document.getElementById('schedule-GEN')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
@@ -176,7 +218,7 @@ export function PortalFetchPanel({
   function ingestJob(next: PortalFetchPublicJob) {
     setJob(next);
     if (next.status === 'succeeded' && next.artifactJson) {
-      applyArtifact(next.artifactJson, next.id);
+      applyArtifact(next.artifactJson, next.id, next.aisArtifact);
       lastNoticeStatusRef.current = next.status;
       return;
     }

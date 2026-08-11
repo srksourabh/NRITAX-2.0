@@ -1,6 +1,6 @@
 import type { JobRecord } from '../store.js';
 import { store } from '../store.js';
-import { specimenPrefillJson } from './specimen.js';
+import { specimenAisJson, specimenPrefillJson } from './specimen.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,8 +75,15 @@ async function finishMockDownload(jobId: string, job: JobRecord): Promise<void> 
   await sleep(400);
   const latest = store.get(jobId) ?? job;
   const artifact = specimenPrefillJson(latest);
+  const formLabel = latest.formType === 'ITR3' ? 'ITR-3' : 'ITR-2';
   store.apply(jobId, { type: 'SUCCESS' }, {
-    message: 'Prefill downloaded. Review every field before filing.',
+    message: `Prefill downloaded for ${formLabel}. AIS JSON also captured for your device. Review every field before filing.`,
     artifactJson: artifact,
+    aisArtifact: {
+      encoding: 'utf8',
+      content: specimenAisJson(latest),
+      kind: 'json',
+      fileNameHint: 'ais-mock.json',
+    },
   });
 }

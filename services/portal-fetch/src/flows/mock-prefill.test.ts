@@ -34,6 +34,8 @@ describe('mock prefill flow', () => {
     assert.equal(done.secrets, null);
     assert.ok(done.artifactJson?.includes('ABCDE1234F'));
     assert.ok(done.artifactJson?.includes('Form_ITR2'));
+    assert.equal(done.aisArtifact?.kind, 'json');
+    assert.ok(done.aisArtifact?.content.includes('Dividend'));
     void store;
   });
 
