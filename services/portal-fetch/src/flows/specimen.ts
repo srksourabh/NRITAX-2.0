@@ -38,3 +38,17 @@ export function specimenPrefillJson(job: JobRecord): string {
     },
   });
 }
+
+/** Plaintext AIS category totals for mock Mode A (maps into Schedule OS). */
+export function specimenAisJson(job: JobRecord): string {
+  return JSON.stringify({
+    taxpayerData: {
+      pan: job.pan,
+      informationCategories: [
+        { informationCategoryDescription: 'Dividend', derivedValue: 12000 },
+        { informationCategoryDescription: 'Interest from savings bank', derivedValue: 3400 },
+        { informationCategoryDescription: 'Interest from deposits', derivedValue: 5600 },
+      ],
+    },
+  });
+}

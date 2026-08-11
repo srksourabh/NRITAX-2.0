@@ -19,6 +19,7 @@ import { RegimeStatusBanner } from '@/components/filing/RegimeStatusBanner';
 import { ResidencyStep } from '@/components/filing/ResidencyStep';
 import { AppShell } from '@/components/shell/AppShell';
 import { cn } from '@/lib/cn';
+import { clearedReturn } from '@/lib/filing/clear-return';
 import { buildReturnJson } from '@/lib/itr/build-json';
 import { fieldHelpText, isImportantField } from '@/lib/itr/field-help';
 import { ITR2_SCHEDULES } from '@/lib/itr/itr2';
@@ -573,6 +574,23 @@ export function FilingWizard() {
     }, 500);
   }
 
+  function clearForm() {
+    if (!window.confirm('Clear all entries on this return?')) return;
+    skipAutosaveRef.current = true;
+    const session = filingSession ?? readFilingSession();
+    setData(clearedReturn(form, session));
+    setReport(null);
+    setStaged(null);
+    setJsonDownloaded(false);
+    setActiveId('GEN');
+    setDraftStatus('idle');
+    setDraftMessage(null);
+    setNotice('Form cleared. Session identity kept where available — you can keep editing here.');
+    window.setTimeout(() => {
+      skipAutosaveRef.current = false;
+    }, 500);
+  }
+
   function downloadJson() {
     const built = buildReturnJson(data);
     downloadText(JSON.stringify(built.json, null, 2), built.fileName);
@@ -701,6 +719,9 @@ export function FilingWizard() {
               onClick={() => void saveDraftNow()}
             >
               {draftBusy ? 'Saving…' : 'Save draft'}
+            </button>
+            <button type="button" className="ntx-btn ntx-btn-secondary" onClick={clearForm}>
+              Clear form
             </button>
             <button type="button" className="ntx-btn ntx-btn-secondary" onClick={runValidation}>
               Validate

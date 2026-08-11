@@ -29,6 +29,13 @@ export interface JobRecord {
   message?: string;
   liveViewUrl?: string;
   artifactJson?: string;
+  /** Optional AIS/TIS download from the same Browserbase session. */
+  aisArtifact?: {
+    encoding: 'utf8' | 'base64';
+    content: string;
+    kind: 'json' | 'zip' | 'pdf' | 'bin';
+    fileNameHint?: string;
+  };
   browserbaseSessionId?: string;
   secrets: JobSecrets | null;
   createdAt: number;
@@ -44,6 +51,7 @@ export interface PublicJob {
   message?: string;
   liveViewUrl?: string;
   artifactJson?: string;
+  aisArtifact?: JobRecord['aisArtifact'];
 }
 
 function maskPan(pan: string): string {
@@ -104,6 +112,7 @@ export class JobStore {
     if (patch?.message !== undefined) job.message = patch.message;
     if (patch?.liveViewUrl !== undefined) job.liveViewUrl = patch.liveViewUrl;
     if (patch?.artifactJson !== undefined) job.artifactJson = patch.artifactJson;
+    if (patch?.aisArtifact !== undefined) job.aisArtifact = patch.aisArtifact;
     if (patch?.browserbaseSessionId !== undefined) {
       job.browserbaseSessionId = patch.browserbaseSessionId;
     }
@@ -127,7 +136,7 @@ export class JobStore {
     fields: Partial<
       Pick<
         JobRecord,
-        'message' | 'liveViewUrl' | 'artifactJson' | 'browserbaseSessionId'
+        'message' | 'liveViewUrl' | 'artifactJson' | 'aisArtifact' | 'browserbaseSessionId'
       >
     >,
   ): JobRecord | null {
@@ -136,6 +145,7 @@ export class JobStore {
     if (fields.message !== undefined) job.message = fields.message;
     if (fields.liveViewUrl !== undefined) job.liveViewUrl = fields.liveViewUrl;
     if (fields.artifactJson !== undefined) job.artifactJson = fields.artifactJson;
+    if (fields.aisArtifact !== undefined) job.aisArtifact = fields.aisArtifact;
     if (fields.browserbaseSessionId !== undefined) {
       job.browserbaseSessionId = fields.browserbaseSessionId;
     }
@@ -155,6 +165,9 @@ export class JobStore {
     if (job.liveViewUrl) pub.liveViewUrl = job.liveViewUrl;
     if (job.status === 'succeeded' && job.artifactJson) {
       pub.artifactJson = job.artifactJson;
+    }
+    if (job.status === 'succeeded' && job.aisArtifact) {
+      pub.aisArtifact = job.aisArtifact;
     }
     return pub;
   }

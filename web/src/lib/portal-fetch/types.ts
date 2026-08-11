@@ -32,6 +32,13 @@ export interface PortalFetchPublicJob {
   liveViewUrl?: string;
   /** Present only when status is succeeded. */
   artifactJson?: string;
+  /** Optional AIS file from the same portal session. */
+  aisArtifact?: {
+    encoding: 'utf8' | 'base64';
+    content: string;
+    kind: 'json' | 'zip' | 'pdf' | 'bin';
+    fileNameHint?: string;
+  };
 }
 
 export interface PortalFetchStartInput {

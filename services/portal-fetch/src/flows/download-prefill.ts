@@ -1,5 +1,5 @@
 import Browserbase from '@browserbasehq/sdk';
-import { chromium, type Page } from 'playwright-core';
+import { chromium, type BrowserContext, type Page } from 'playwright-core';
 
 import {
   browserbaseApiKey,
@@ -14,6 +14,7 @@ import {
   isPortalAccountLocked,
   isPortalAuthFailure,
 } from './portal-messages.js';
+import { aisArtifactToBase64, runAisJsonDownload } from './download-ais.js';
 import { runPrefillDownload } from './file-itr-prefill.js';
 import { formTypeLabel } from './prefill-answers.js';
 import { validatePrefillArtifact } from './validate-prefill.js';
@@ -210,7 +211,7 @@ export async function runBrowserbasePrefill(jobId: string): Promise<void> {
       return;
     }
 
-    await downloadPrefill(jobId, page, job);
+    await downloadPrefill(jobId, page, context, job);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Portal fetch failed';
     const live = store.get(jobId)?.liveViewUrl;
@@ -276,7 +277,7 @@ export async function continueBrowserbaseAfterLive(jobId: string): Promise<void>
 
     const fresh = store.get(jobId);
     if (!fresh) return;
-    await downloadPrefill(jobId, page, fresh);
+    await downloadPrefill(jobId, page, context, fresh);
   } catch {
     store.apply(jobId, { type: 'FAIL' }, {
       message: 'Could not resume session. Upload the prefill JSON manually.',
@@ -293,6 +294,7 @@ export async function continueBrowserbaseAfterLive(jobId: string): Promise<void>
 async function downloadPrefill(
   jobId: string,
   page: Page,
+  context: BrowserContext,
   job: JobRecord,
 ): Promise<void> {
   const formLabel = formTypeLabel(job.formType ?? 'ITR2');
@@ -300,7 +302,7 @@ async function downloadPrefill(
     message: `Downloading prefill JSON · AY ${job.assessmentYear} (${formLabel})…`,
   });
 
-  const acceptArtifact = (artifactJson: string, source: string): boolean => {
+  const finishSuccess = async (artifactJson: string, source: string): Promise<boolean> => {
     const check = validatePrefillArtifact(artifactJson, job.pan);
     if (!check.ok) {
       store.patch(jobId, {
@@ -308,9 +310,27 @@ async function downloadPrefill(
       });
       return false;
     }
+
+    store.patch(jobId, {
+      message: `Prefill ready. Fetching AIS for the same session (${formLabel})…`,
+    });
+
+    let aisArtifact: JobRecord['aisArtifact'];
+    try {
+      const ais = await runAisJsonDownload(page, context, job);
+      if (ais) aisArtifact = aisArtifactToBase64(ais);
+    } catch {
+      /* AIS is best-effort */
+    }
+
+    const aisNote = aisArtifact
+      ? ` AIS ${aisArtifact.kind.toUpperCase()} also captured for your device.`
+      : ' AIS download was skipped or unavailable — prefill still applied.';
+
     store.apply(jobId, { type: 'SUCCESS' }, {
-      message: `Prefill downloaded (${source}, ${check.kind}, ${check.bytes} bytes) for ${formLabel}. Review every field before filing.`,
+      message: `Prefill downloaded (${source}, ${check.kind}, ${check.bytes} bytes) for ${formLabel}.${aisNote}`,
       artifactJson,
+      aisArtifact,
     });
     return true;
   };
@@ -319,14 +339,13 @@ async function downloadPrefill(
     await dismissBlockingModals(page);
     await handleDualLogin(page);
     const result = await runPrefillDownload(page, job);
-    if (result?.artifactJson && acceptArtifact(result.artifactJson, result.source)) {
+    if (result?.artifactJson && (await finishSuccess(result.artifactJson, result.source))) {
       return;
     }
   } catch {
     /* fall through */
   }
 
-  // Legacy: any visible prefill download link on the current page.
   try {
     const link = page
       .getByRole('link', { name: /pre-?fill|prefill|download.*json/i })
@@ -339,9 +358,9 @@ async function downloadPrefill(
       const path = await download.path();
       if (path) {
         const { readFile } = await import('node:fs/promises');
-        const text = await readFile(path, 'utf8');
-        if (text.trim().startsWith('{') || text.trim().startsWith('[')) {
-          if (acceptArtifact(text, 'download')) return;
+        const textFile = await readFile(path, 'utf8');
+        if (textFile.trim().startsWith('{') || textFile.trim().startsWith('[')) {
+          if (await finishSuccess(textFile, 'download')) return;
         }
       }
     }
@@ -360,8 +379,7 @@ async function downloadPrefill(
   }
 
   store.apply(jobId, { type: 'FAIL' }, {
-    message:
-      'Could not download prefill JSON from the portal. Upload the file manually.',
+    message: `Could not download ${formLabel} prefill. Upload the JSON manually.`,
   });
 }
 
