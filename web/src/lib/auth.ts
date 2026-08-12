@@ -15,29 +15,13 @@ import Nodemailer from 'next-auth/providers/nodemailer';
 import type { Provider } from 'next-auth/providers';
 
 import { authConfig } from '@/lib/auth.config';
+import { readDemoAuth } from '@/lib/auth-demo-config';
 import { getServiceClient } from '@/lib/db/client';
+
+export { readDemoAuth } from '@/lib/auth-demo-config';
 
 const emailServer = process.env.AUTH_EMAIL_SERVER?.trim();
 const emailFrom = process.env.AUTH_EMAIL_FROM?.trim() || 'NRITAX 2.0 <no-reply@localhost>';
-
-export function readDemoAuth(): {
-  enabled: boolean;
-  email: string;
-  password: string | null;
-} {
-  const email = (process.env.AUTH_DEMO_EMAIL?.trim() || 'demo@nritax.app').toLowerCase();
-  const configuredPassword = process.env.AUTH_DEMO_PASSWORD?.trim() || null;
-  // Local/dev always gets a working test login unless AUTH_DEMO_LOGIN=0.
-  // Production requires an explicit AUTH_DEMO_PASSWORD.
-  const isNonProduction = process.env.NODE_ENV !== 'production';
-  const password = configuredPassword ?? (isNonProduction ? 'demo1234' : null);
-  const disabled = process.env.AUTH_DEMO_LOGIN?.trim() === '0';
-  return {
-    enabled: Boolean(password) && !disabled,
-    email,
-    password,
-  };
-}
 
 function supabaseReady(): boolean {
   return Boolean(

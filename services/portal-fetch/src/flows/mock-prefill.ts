@@ -76,14 +76,33 @@ async function finishMockDownload(jobId: string, job: JobRecord): Promise<void> 
   const latest = store.get(jobId) ?? job;
   const artifact = specimenPrefillJson(latest);
   const formLabel = latest.formType === 'ITR3' ? 'ITR-3' : 'ITR-2';
+  const aisJson = {
+    encoding: 'utf8' as const,
+    content: specimenAisJson(latest),
+    kind: 'json' as const,
+    fileNameHint: 'ais-mock.json',
+    label: 'ais-json' as const,
+  };
   store.apply(jobId, { type: 'SUCCESS' }, {
-    message: `Prefill downloaded for ${formLabel}. AIS JSON also captured for your device. Review every field before filing.`,
+    message: `Prefill downloaded for ${formLabel}. Captured 3 AIS/TIS file(s) for your device (JSON ready to map).`,
     artifactJson: artifact,
-    aisArtifact: {
-      encoding: 'utf8',
-      content: specimenAisJson(latest),
-      kind: 'json',
-      fileNameHint: 'ais-mock.json',
-    },
+    aisArtifact: aisJson,
+    aisArtifacts: [
+      {
+        encoding: 'base64',
+        content: Buffer.from('%PDF-1.4 mock-ais').toString('base64'),
+        kind: 'pdf',
+        fileNameHint: 'ais-mock.pdf',
+        label: 'ais-pdf',
+      },
+      aisJson,
+      {
+        encoding: 'base64',
+        content: Buffer.from('%PDF-1.4 mock-tis').toString('base64'),
+        kind: 'pdf',
+        fileNameHint: 'tis-mock.pdf',
+        label: 'tis-pdf',
+      },
+    ],
   });
 }

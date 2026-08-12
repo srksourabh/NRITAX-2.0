@@ -78,7 +78,9 @@ export function clearFilingSession(): void {
   if (typeof window === 'undefined') return;
   sessionStorage.removeItem(FILING_SESSION_KEY);
   try {
+    // Dynamic import avoided — clear both legacy prefill key and portal vault.
     sessionStorage.removeItem('nritax.prefillArtifact');
+    sessionStorage.removeItem('nritax.portalFetchSession');
   } catch {
     /* ignore */
   }

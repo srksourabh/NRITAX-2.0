@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: Request) {
   const session = await auth();
-  if (!session?.user) {
+  if (!session?.user?.id) {
     return NextResponse.json(
       { ok: false, message: 'Sign in to file on the portal.' },
       { status: 401 },
@@ -91,9 +91,10 @@ export async function POST(req: Request) {
       headers: {
         'Content-Type': 'application/json',
         'X-Portal-Fetch-Token': token,
+        'X-Portal-Fetch-User': String(session.user.id ?? '').trim(),
       },
       body: JSON.stringify({
-        userId: session.user.id ?? session.user.email ?? 'user',
+        userId: session.user.id,
         pan,
         password,
         mobile: body.mobile,

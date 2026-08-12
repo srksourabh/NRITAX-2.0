@@ -1,6 +1,7 @@
 /**
  * HTTP client for services/portal-fetch.
  * Soft-fails when PORTAL_FETCH_URL is unset or the worker is down.
+ * Always sends X-Portal-Fetch-User so the worker can enforce job ownership.
  */
 
 import type {
@@ -33,16 +34,22 @@ export interface PortalFetchClient {
   start(
     input: PortalFetchStartInput & { userId: string },
   ): Promise<PortalFetchClientResult<PortalFetchPublicJob>>;
-  get(jobId: string): Promise<PortalFetchClientResult<PortalFetchPublicJob>>;
+  get(
+    jobId: string,
+    userId: string,
+  ): Promise<PortalFetchClientResult<PortalFetchPublicJob>>;
   submitOtp(
     jobId: string,
     otp: string,
+    userId: string,
   ): Promise<PortalFetchClientResult<PortalFetchPublicJob>>;
   requestLiveAssist(
     jobId: string,
+    userId: string,
   ): Promise<PortalFetchClientResult<PortalFetchPublicJob>>;
   signalLiveDone(
     jobId: string,
+    userId: string,
   ): Promise<PortalFetchClientResult<PortalFetchPublicJob>>;
 }
 
@@ -79,7 +86,7 @@ class HttpPortalFetchClient implements PortalFetchClient {
   async start(
     input: PortalFetchStartInput & { userId: string },
   ): Promise<PortalFetchClientResult<PortalFetchPublicJob>> {
-    return this.json('POST', '/jobs', {
+    return this.json('POST', '/jobs', input.userId, {
       pan: input.pan,
       name: input.name,
       dob: input.dob,
@@ -95,32 +102,52 @@ class HttpPortalFetchClient implements PortalFetchClient {
     });
   }
 
-  async get(jobId: string): Promise<PortalFetchClientResult<PortalFetchPublicJob>> {
-    return this.json('GET', `/jobs/${encodeURIComponent(jobId)}`);
+  async get(
+    jobId: string,
+    userId: string,
+  ): Promise<PortalFetchClientResult<PortalFetchPublicJob>> {
+    return this.json('GET', `/jobs/${encodeURIComponent(jobId)}`, userId);
   }
 
   async submitOtp(
     jobId: string,
     otp: string,
+    userId: string,
   ): Promise<PortalFetchClientResult<PortalFetchPublicJob>> {
-    return this.json('POST', `/jobs/${encodeURIComponent(jobId)}/otp`, { otp });
+    return this.json(
+      'POST',
+      `/jobs/${encodeURIComponent(jobId)}/otp`,
+      userId,
+      { otp },
+    );
   }
 
   async requestLiveAssist(
     jobId: string,
+    userId: string,
   ): Promise<PortalFetchClientResult<PortalFetchPublicJob>> {
-    return this.json('POST', `/jobs/${encodeURIComponent(jobId)}/live`);
+    return this.json(
+      'POST',
+      `/jobs/${encodeURIComponent(jobId)}/live`,
+      userId,
+    );
   }
 
   async signalLiveDone(
     jobId: string,
+    userId: string,
   ): Promise<PortalFetchClientResult<PortalFetchPublicJob>> {
-    return this.json('POST', `/jobs/${encodeURIComponent(jobId)}/live-done`);
+    return this.json(
+      'POST',
+      `/jobs/${encodeURIComponent(jobId)}/live-done`,
+      userId,
+    );
   }
 
   private async json(
     method: string,
     path: string,
+    userId: string,
     body?: unknown,
   ): Promise<PortalFetchClientResult<PortalFetchPublicJob>> {
     if (!this.baseUrl) {
@@ -139,6 +166,13 @@ class HttpPortalFetchClient implements PortalFetchClient {
           'Portal fetch secret is missing. Upload the prefill JSON manually.',
       };
     }
+    if (!userId.trim()) {
+      return {
+        ok: false,
+        code: '401',
+        message: 'Sign in to NRITAX before using portal fetch.',
+      };
+    }
 
     try {
       const res = await this.doFetch(`${this.baseUrl}${path}`, {
@@ -146,6 +180,7 @@ class HttpPortalFetchClient implements PortalFetchClient {
         headers: {
           'Content-Type': 'application/json',
           'X-Portal-Fetch-Token': this.token,
+          'X-Portal-Fetch-User': userId.trim(),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(this.timeoutMs),

@@ -22,6 +22,7 @@ import {
   saveTextToDevice,
 } from '@/lib/files/save-to-device';
 import { writePrefillArtifact } from '@/lib/session/prefill-artifact';
+import { writeSessionPrefill } from '@/lib/session/portal-fetch-session';
 
 export type ApplyDownloadedPrefillResult = {
   data: ReturnData;
@@ -88,8 +89,15 @@ export function applyDownloadedPrefill(
         artifactJson,
         savedAt: new Date().toISOString(),
       });
+      writeSessionPrefill({
+        pan: payload.pan || options.expectPan || '',
+        assessmentYear: options.assessmentYear,
+        form,
+        prefillJson: artifactJson,
+      });
     }
     const device = saveDevice(payload.pan || options.expectPan || '', form);
+    const sessionNote = ' Kept in this browser session for filing.';
     const deviceNote = device
       ? ` Also saved ${device.deviceFileName} to your device.`
       : '';
@@ -104,6 +112,7 @@ export function applyDownloadedPrefill(
         (applied.length > 0
           ? `Inserted ${applied.length} prefill values into your ${form} form. ${describePortalPrefillInventory(inv)}`
           : `Prefill downloaded for ${form}, but none of its fields matched. ${describePortalPrefillInventory(inv)}`) +
+        sessionNote +
         deviceNote,
       kind: 'portal',
       pan: payload.pan || options.expectPan || '',
@@ -124,8 +133,15 @@ export function applyDownloadedPrefill(
       artifactJson,
       savedAt: new Date().toISOString(),
     });
+    writeSessionPrefill({
+      pan: imported.pan || options.expectPan || '',
+      assessmentYear: options.assessmentYear,
+      form: imported.form,
+      prefillJson: artifactJson,
+    });
   }
   const device = saveDevice(imported.pan || options.expectPan || '', imported.form);
+  const sessionNote = ' Kept in this browser session for filing.';
   const deviceNote = device
     ? ` Also saved ${device.deviceFileName} to your device.`
     : '';
@@ -137,6 +153,7 @@ export function applyDownloadedPrefill(
       (imported.matched > 0
         ? `Inserted ${imported.matched} prefill values into your ${imported.form} form (AY ${options.assessmentYear}). Review the continuous form and add anything the portal left blank.`
         : `Prefill downloaded for ${imported.form}, but none of its fields matched. Upload JSON manually or use live assist.`) +
+      sessionNote +
       deviceNote,
     kind: 'file',
     pan: imported.pan || options.expectPan || '',

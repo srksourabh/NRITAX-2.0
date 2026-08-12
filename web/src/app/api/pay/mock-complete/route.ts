@@ -2,11 +2,19 @@ import { NextResponse } from 'next/server';
 
 import { auth } from '@/lib/auth';
 import { grantEntitlement, type PlanId } from '@/lib/billing/entitlements';
+import { isMockPayAllowed } from '@/lib/billing/mock-pay-gate';
 
 export const dynamic = 'force-dynamic';
 
-/** Dev / no-Razorpay path: mark the plan paid after mock checkout. */
+/** Dev / no-Razorpay path: mark the plan paid after mock checkout. Blocked in production. */
 export async function GET(req: Request) {
+  if (!isMockPayAllowed()) {
+    return NextResponse.json(
+      { ok: false, message: 'Mock checkout is disabled.' },
+      { status: 403 },
+    );
+  }
+
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.redirect(new URL('/login', req.url));

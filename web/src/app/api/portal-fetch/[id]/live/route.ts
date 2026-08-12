@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { createPortalFetchClient } from '@/lib/portal-fetch/client';
+import { requirePortalFetchSession } from '@/lib/portal-fetch/session-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,14 @@ type Ctx = { params: Promise<{ id: string }> };
  * Body: { action?: 'open' | 'done' } — default open.
  */
 export async function POST(req: Request, ctx: Ctx) {
+  const gate = await requirePortalFetchSession();
+  if (!gate.ok) {
+    return NextResponse.json(
+      { ok: false, message: gate.message },
+      { status: gate.status },
+    );
+  }
+
   const { id } = await ctx.params;
   let action: 'open' | 'done' = 'open';
   try {
@@ -23,13 +32,13 @@ export async function POST(req: Request, ctx: Ctx) {
   const client = createPortalFetchClient();
   const result =
     action === 'done'
-      ? await client.signalLiveDone(id)
-      : await client.requestLiveAssist(id);
+      ? await client.signalLiveDone(id, gate.user.id)
+      : await client.requestLiveAssist(id, gate.user.id);
 
   if (!result.ok) {
     return NextResponse.json(
       { ok: false, message: result.message, code: result.code },
-      { status: 400 },
+      { status: result.code === '403' ? 403 : 400 },
     );
   }
 

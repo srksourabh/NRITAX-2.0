@@ -14,7 +14,7 @@ import {
   isPortalAccountLocked,
   isPortalAuthFailure,
 } from './portal-messages.js';
-import { aisArtifactToBase64, runAisJsonDownload } from './download-ais.js';
+import { aisArtifactToBase64, runAisDownloads } from './download-ais.js';
 import { runPrefillDownload } from './file-itr-prefill.js';
 import { formTypeLabel } from './prefill-answers.js';
 import { validatePrefillArtifact } from './validate-prefill.js';
@@ -312,25 +312,38 @@ async function downloadPrefill(
     }
 
     store.patch(jobId, {
-      message: `Prefill ready. Fetching AIS for the same session (${formLabel})…`,
+      message: `Prefill ready. Fetching AIS files for the same session (${formLabel})…`,
     });
 
     let aisArtifact: JobRecord['aisArtifact'];
+    let aisArtifacts: JobRecord['aisArtifacts'];
     try {
-      const ais = await runAisJsonDownload(page, context, job);
-      if (ais) aisArtifact = aisArtifactToBase64(ais);
+      const bundle = await runAisDownloads(page, context, job);
+      if (bundle.files.length) {
+        aisArtifacts = bundle.files.map(aisArtifactToBase64);
+      }
+      if (bundle.primary) {
+        aisArtifact = aisArtifactToBase64(bundle.primary);
+      } else if (aisArtifacts?.[0]) {
+        aisArtifact = aisArtifacts[0];
+      }
     } catch {
       /* AIS is best-effort */
     }
 
-    const aisNote = aisArtifact
-      ? ` AIS ${aisArtifact.kind.toUpperCase()} also captured for your device.`
-      : ' AIS download was skipped or unavailable — prefill still applied.';
+    const aisCount = aisArtifacts?.length ?? (aisArtifact ? 1 : 0);
+    const aisNote =
+      aisCount > 0
+        ? ` Captured ${aisCount} AIS/TIS file(s) for your device${
+            aisArtifact?.kind === 'json' ? ' (JSON ready to map)' : ''
+          }.`
+        : ' AIS download was skipped or unavailable — prefill still applied.';
 
     store.apply(jobId, { type: 'SUCCESS' }, {
       message: `Prefill downloaded (${source}, ${check.kind}, ${check.bytes} bytes) for ${formLabel}.${aisNote}`,
       artifactJson,
       aisArtifact,
+      aisArtifacts,
     });
     return true;
   };
