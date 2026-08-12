@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { PrefillFileError } from '@/lib/eri/prefill-file';
 import { applyDownloadedPrefill } from '@/lib/eri/apply-downloaded-prefill';
-import { saveAndApplyAisArtifact } from '@/lib/eri/save-and-apply-ais';
+import { saveAndApplyAisFiles } from '@/lib/eri/save-and-apply-ais';
 import { ITD_PORTAL_HOME, ITD_PORTAL_LABEL } from '@/lib/itd/portal';
 import { ASSESSMENT_YEAR, type FormType, type ReturnData } from '@/lib/itr/types';
 import {
@@ -60,32 +60,43 @@ async function readSoftJson(res: Response): Promise<SoftJson> {
   }
 }
 
+function parseAisArtifact(raw: unknown): PortalFetchPublicJob['aisArtifact'] | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const enc = (raw as { encoding?: string }).encoding;
+  const content = (raw as { content?: string }).content;
+  const kind = (raw as { kind?: string }).kind;
+  if (
+    !(enc === 'utf8' || enc === 'base64') ||
+    typeof content !== 'string' ||
+    !(kind === 'json' || kind === 'zip' || kind === 'pdf' || kind === 'bin')
+  ) {
+    return undefined;
+  }
+  const label = (raw as { label?: string }).label;
+  return {
+    encoding: enc,
+    content,
+    kind,
+    fileNameHint:
+      typeof (raw as { fileNameHint?: string }).fileNameHint === 'string'
+        ? (raw as { fileNameHint: string }).fileNameHint
+        : undefined,
+    label:
+      label === 'ais-json' || label === 'ais-pdf' || label === 'tis-pdf' || label === 'other'
+        ? label
+        : undefined,
+  };
+}
+
 function asJob(json: SoftJson): PortalFetchPublicJob | null {
   if (!json.ok || typeof json.id !== 'string' || typeof json.status !== 'string') {
     return null;
   }
-  const rawAis = json.aisArtifact;
-  let aisArtifact: PortalFetchPublicJob['aisArtifact'];
-  if (rawAis && typeof rawAis === 'object' && !Array.isArray(rawAis)) {
-    const enc = (rawAis as { encoding?: string }).encoding;
-    const content = (rawAis as { content?: string }).content;
-    const kind = (rawAis as { kind?: string }).kind;
-    if (
-      (enc === 'utf8' || enc === 'base64') &&
-      typeof content === 'string' &&
-      (kind === 'json' || kind === 'zip' || kind === 'pdf' || kind === 'bin')
-    ) {
-      aisArtifact = {
-        encoding: enc,
-        content,
-        kind,
-        fileNameHint:
-          typeof (rawAis as { fileNameHint?: string }).fileNameHint === 'string'
-            ? (rawAis as { fileNameHint: string }).fileNameHint
-            : undefined,
-      };
-    }
-  }
+  const aisArtifact = parseAisArtifact(json.aisArtifact);
+  const rawList = json.aisArtifacts;
+  const aisArtifacts = Array.isArray(rawList)
+    ? rawList.map(parseAisArtifact).filter((x): x is NonNullable<typeof x> => Boolean(x))
+    : undefined;
   return {
     id: json.id,
     status: json.status as PortalFetchStatus,
@@ -96,6 +107,7 @@ function asJob(json: SoftJson): PortalFetchPublicJob | null {
     liveViewUrl: typeof json.liveViewUrl === 'string' ? json.liveViewUrl : undefined,
     artifactJson: typeof json.artifactJson === 'string' ? json.artifactJson : undefined,
     aisArtifact,
+    aisArtifacts: aisArtifacts?.length ? aisArtifacts : undefined,
   };
 }
 
@@ -238,7 +250,12 @@ export function PortalAutomationCard({
     onStatus(message);
   }
 
-  function applyArtifact(artifactJson: string, jobId: string, ais?: PortalFetchPublicJob['aisArtifact']) {
+  function applyArtifact(
+    artifactJson: string,
+    jobId: string,
+    ais?: PortalFetchPublicJob['aisArtifact'],
+    aisFiles?: PortalFetchPublicJob['aisArtifacts'],
+  ) {
     if (appliedRef.current === jobId) return;
     try {
       const expectPan =
@@ -250,7 +267,8 @@ export function PortalAutomationCard({
         form: formType,
         expectPan,
         assessmentYear,
-        saveToDevice: true,
+        // Session vault only — no Downloads folder for this filing tab.
+        saveToDevice: false,
       });
       if (result.matched === 0) {
         appliedRef.current = jobId;
@@ -269,13 +287,17 @@ export function PortalAutomationCard({
         kind: result.kind,
         jobId,
       });
-      if (ais) {
-        const appliedAis = saveAndApplyAisArtifact({
-          ais,
+      const files =
+        aisFiles?.length ? aisFiles : ais ? [ais] : [];
+      if (files.length) {
+        const appliedAis = saveAndApplyAisFiles({
+          files,
           pan: expectPan || result.pan || '',
           form: result.form,
           assessmentYear,
           data: nextData,
+          jobId,
+          saveToDevice: false,
         });
         nextData = appliedAis.data;
         aisNote = appliedAis.note;
@@ -324,7 +346,7 @@ export function PortalAutomationCard({
       }
       setPhase('downloading');
       setDetail(humanStatus('downloading'));
-      applyArtifact(next.artifactJson, next.id, next.aisArtifact);
+      applyArtifact(next.artifactJson, next.id, next.aisArtifact, next.aisArtifacts);
       return;
     }
     setPhase(next.status);

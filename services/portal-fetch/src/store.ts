@@ -29,13 +29,16 @@ export interface JobRecord {
   message?: string;
   liveViewUrl?: string;
   artifactJson?: string;
-  /** Optional AIS/TIS download from the same Browserbase session. */
+  /** Primary AIS file (prefer JSON) from the same Browserbase session. */
   aisArtifact?: {
     encoding: 'utf8' | 'base64';
     content: string;
     kind: 'json' | 'zip' | 'pdf' | 'bin';
     fileNameHint?: string;
+    label?: 'ais-json' | 'ais-pdf' | 'tis-pdf' | 'other';
   };
+  /** All AIS/TIS chooser downloads (AIS PDF + AIS JSON + TIS PDF). */
+  aisArtifacts?: NonNullable<JobRecord['aisArtifact']>[];
   browserbaseSessionId?: string;
   secrets: JobSecrets | null;
   createdAt: number;
@@ -52,6 +55,7 @@ export interface PublicJob {
   liveViewUrl?: string;
   artifactJson?: string;
   aisArtifact?: JobRecord['aisArtifact'];
+  aisArtifacts?: JobRecord['aisArtifacts'];
 }
 
 function maskPan(pan: string): string {
@@ -113,6 +117,7 @@ export class JobStore {
     if (patch?.liveViewUrl !== undefined) job.liveViewUrl = patch.liveViewUrl;
     if (patch?.artifactJson !== undefined) job.artifactJson = patch.artifactJson;
     if (patch?.aisArtifact !== undefined) job.aisArtifact = patch.aisArtifact;
+    if (patch?.aisArtifacts !== undefined) job.aisArtifacts = patch.aisArtifacts;
     if (patch?.browserbaseSessionId !== undefined) {
       job.browserbaseSessionId = patch.browserbaseSessionId;
     }
@@ -136,7 +141,12 @@ export class JobStore {
     fields: Partial<
       Pick<
         JobRecord,
-        'message' | 'liveViewUrl' | 'artifactJson' | 'aisArtifact' | 'browserbaseSessionId'
+        | 'message'
+        | 'liveViewUrl'
+        | 'artifactJson'
+        | 'aisArtifact'
+        | 'aisArtifacts'
+        | 'browserbaseSessionId'
       >
     >,
   ): JobRecord | null {
@@ -146,6 +156,7 @@ export class JobStore {
     if (fields.liveViewUrl !== undefined) job.liveViewUrl = fields.liveViewUrl;
     if (fields.artifactJson !== undefined) job.artifactJson = fields.artifactJson;
     if (fields.aisArtifact !== undefined) job.aisArtifact = fields.aisArtifact;
+    if (fields.aisArtifacts !== undefined) job.aisArtifacts = fields.aisArtifacts;
     if (fields.browserbaseSessionId !== undefined) {
       job.browserbaseSessionId = fields.browserbaseSessionId;
     }
@@ -168,6 +179,9 @@ export class JobStore {
     }
     if (job.status === 'succeeded' && job.aisArtifact) {
       pub.aisArtifact = job.aisArtifact;
+    }
+    if (job.status === 'succeeded' && job.aisArtifacts?.length) {
+      pub.aisArtifacts = job.aisArtifacts;
     }
     return pub;
   }

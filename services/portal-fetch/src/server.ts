@@ -2,16 +2,36 @@
  * portal-fetch worker — ephemeral ITD prefill download via Browserbase/Playwright.
  *
  * Auth: header X-Portal-Fetch-Token must match PORTAL_FETCH_SECRET.
+ * Ownership: X-Portal-Fetch-User must match the job's userId (no guest jobs).
  * Mock: PORTAL_FETCH_MOCK=1 or missing BROWSERBASE_* keys.
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 import { listenPort, portalFetchToken, useMockMode } from './config.js';
+import { assertJobOwner, isValidPortalUserId } from './ownership.js';
 import { resumeAfterLive, resumeAfterOtp, startPrefetch } from './runner.js';
 import { store } from './store.js';
 
 const TOKEN = portalFetchToken();
+
+function callerUserId(req: IncomingMessage): string {
+  const raw = req.headers['x-portal-fetch-user'];
+  return String(Array.isArray(raw) ? raw[0] : raw ?? '').trim();
+}
+
+function requireJobOwner(
+  req: IncomingMessage,
+  res: ServerResponse,
+  jobUserId: string,
+): boolean {
+  const check = assertJobOwner(jobUserId, callerUserId(req));
+  if (!check.ok) {
+    json(res, check.status, { ok: false, message: check.message });
+    return false;
+  }
+  return true;
+}
 
 function readBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -103,7 +123,15 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     // Always offline original + non-political — client cannot override.
     const politicallyExposed = false;
     const filingType = 'original' as const;
-    const userId = String(body.userId ?? 'unknown');
+    const userId = String(body.userId ?? '').trim();
+    const headerUser = callerUserId(req);
+    if (!isValidPortalUserId(userId) || userId !== headerUser) {
+      json(res, 400, {
+        ok: false,
+        message: 'Authenticated userId required (must match X-Portal-Fetch-User).',
+      });
+      return;
+    }
 
     if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
       json(res, 400, { ok: false, message: 'Enter a valid PAN.' });
@@ -141,6 +169,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       json(res, 404, { ok: false, message: 'Job not found.' });
       return;
     }
+    if (!requireJobOwner(req, res, job.userId)) return;
     json(res, 200, store.toPublic(job));
     return;
   }
@@ -152,6 +181,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     parts[0] === 'jobs' &&
     parts[2] === 'otp'
   ) {
+    const existing = store.get(parts[1]!);
+    if (!existing) {
+      json(res, 404, { ok: false, message: 'Job not found.' });
+      return;
+    }
+    if (!requireJobOwner(req, res, existing.userId)) return;
+
     let body: Record<string, unknown>;
     try {
       body = (await readBody(req)) as Record<string, unknown>;
@@ -189,6 +225,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       json(res, 404, { ok: false, message: 'Job not found.' });
       return;
     }
+    if (!requireJobOwner(req, res, job.userId)) return;
     const updated =
       job.status === 'needs_live_assist'
         ? store.patch(job.id, {
@@ -225,6 +262,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       json(res, 404, { ok: false, message: 'Job not found.' });
       return;
     }
+    if (!requireJobOwner(req, res, job.userId)) return;
     if (job.status !== 'needs_live_assist') {
       json(res, 400, {
         ok: false,

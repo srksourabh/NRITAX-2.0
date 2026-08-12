@@ -1,15 +1,23 @@
 import { NextResponse } from 'next/server';
 
-import { auth } from '@/lib/auth';
 import { createPortalFetchClient } from '@/lib/portal-fetch/client';
+import { requirePortalFetchSession } from '@/lib/portal-fetch/session-gate';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * Start an ephemeral portal prefill fetch job.
- * Password is forwarded to the worker only -- never logged or stored here.
+ * Start an ephemeral portal prefill fetch job (Browserbase).
+ * Requires a signed-in NRITAX user. Password is forwarded to the worker only.
  */
 export async function POST(req: Request) {
+  const gate = await requirePortalFetchSession();
+  if (!gate.ok) {
+    return NextResponse.json(
+      { ok: false, message: gate.message },
+      { status: gate.status },
+    );
+  }
+
   let body: {
     pan?: string;
     name?: string;
@@ -84,12 +92,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const session = await auth();
-  const userId =
-    session?.user?.id ??
-    session?.user?.email ??
-    `guest:${pan}`;
-
   const client = createPortalFetchClient();
   const result = await client.start({
     pan,
@@ -103,7 +105,7 @@ export async function POST(req: Request) {
     filingType,
     consentFetch: true,
     consentLiability: true,
-    userId,
+    userId: gate.user.id,
   });
 
   if (!result.ok) {
