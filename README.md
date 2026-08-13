@@ -78,6 +78,8 @@ web/                    The app. Next.js, TypeScript, installable as a PWA.
   src/lib/ai/           The AI review pass.
 services/cas/           Python service that reads CAMS and KFintech statements.
 docs/CONTRACTS.md       The rules every contributor and agent follows.
+docs/user-guidance-continue-to-taxbuddy.md
+                        Taxpayer guide for Continue to TaxBuddy / Sign in with NRITAX.
 docs/reference/         HTML prototypes and the Mirudula frontend snapshot.
 ```
 

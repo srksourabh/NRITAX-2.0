@@ -2,6 +2,8 @@
 
 NRITAX is the identity provider. TaxBuddy is the relying party. After login, the taxpayer files on TaxBuddy's white-label app. NRITAX does not upload departmental JSON on this path.
 
+Taxpayer-facing walkthrough: [user-guidance-continue-to-taxbuddy.md](../user-guidance-continue-to-taxbuddy.md).
+
 ## What you receive
 
 | Claim | Meaning |
