@@ -6,6 +6,8 @@ Confirmed against `docs/intent/phase-1.md` and `web/src/components/filing/Filing
 
 **Not in this phase:** ERI filing on the user’s behalf, storing the portal password, blocking on OCR / full KYC.
 
+When TaxBuddy white-label handoff is enabled, see [user-guidance-continue-to-taxbuddy.md](./user-guidance-continue-to-taxbuddy.md) for Continue to TaxBuddy and Sign in with NRITAX.
+
 ```mermaid
 flowchart TD
   A([Arrive at NRITAX]) --> B{Signed in?}
