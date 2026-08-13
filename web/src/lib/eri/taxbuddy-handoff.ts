@@ -46,7 +46,7 @@ export function createTaxbuddyHandoffProvider(config: EriConfig): EriProvider {
         status: 'granted',
         redirectUrl: url,
         message:
-          'Continue to TaxBuddy to file. Download your NRITAX JSON first if you want a backup. This handoff does not upload it.',
+          'Open TaxBuddy to file. Prefill and filing happen on TaxBuddy. NRITAX does not run prefill on this path.',
       };
     },
 

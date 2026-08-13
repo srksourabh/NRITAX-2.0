@@ -19,7 +19,7 @@ NRITAX is the OpenID Connect provider for **one** confidential client: TaxBuddy.
 - Claims: `sub`, `email`, `email_verified`, `name` only
 - Client id, secret, redirect URIs, and SSO start URL come from environment variables
 - Existing Auth.js sessions are reused; Google login is unchanged
-- After validate, "Continue to TaxBuddy" sends the user to `TAXBUDDY_SSO_START_URL`. TaxBuddy then starts the authorize request (same protocol as if the user began on TaxBuddy)
+- After sign-in, the path screen offers **File on NRITAX** or **File with TaxBuddy**. TaxBuddy opens `TAXBUDDY_SSO_START_URL`; TaxBuddy then starts the authorize request. No NRITAX prefill on that path.
 
 ## Alternatives considered
 

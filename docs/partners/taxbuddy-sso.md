@@ -2,6 +2,8 @@
 
 NRITAX is the identity provider. TaxBuddy is the relying party. After login, the taxpayer files on TaxBuddy's white-label app. NRITAX does not upload departmental JSON on this path.
 
+**Product paths (share with TaxBuddy):** [taxbuddy-white-label-paths.md](./taxbuddy-white-label-paths.md) — NRITAX self-serve vs TaxBuddy SSO from the first screen; no NRITAX prefill on the TaxBuddy path.
+
 Taxpayer-facing walkthrough: [user-guidance-continue-to-taxbuddy.md](../user-guidance-continue-to-taxbuddy.md).
 
 ## What you receive
@@ -85,7 +87,7 @@ JSON body: `sub`, `email`, `email_verified`, `name`.
 
 ## NRITAX-initiated handoff
 
-When the taxpayer is already on NRITAX and clicks Continue to TaxBuddy, NRITAX opens `TAXBUDDY_SSO_START_URL`. Your start URL should kick off the authorize request above (SP-initiated). Do not expect a code on that first hop.
+When the taxpayer chooses **File with TaxBuddy** on the NRITAX path screen, NRITAX opens `TAXBUDDY_SSO_START_URL`. Your start URL should kick off the authorize request above (SP-initiated). Do not expect a code on that first hop. Prefill and filing happen on TaxBuddy only — see [taxbuddy-white-label-paths.md](./taxbuddy-white-label-paths.md).
 
 ## Example (`openid-client`)
 

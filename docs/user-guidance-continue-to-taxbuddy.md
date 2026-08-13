@@ -1,109 +1,78 @@
-# Continue to TaxBuddy — user guidance
+# Filing paths — user guidance (NRITAX vs TaxBuddy)
 
-**Who this is for:** You are filing an Indian income tax return with NRITAX 2.0 and, when the handoff is enabled, finishing the filing on TaxBuddy’s white-label app using Sign in with NRITAX.
-
-**Who this is not for:** TaxBuddy engineers wiring OIDC (see [partners/taxbuddy-sso.md](./partners/taxbuddy-sso.md)). Operators setting env vars (see the Operator checklist at the end).
+**Who this is for:** Taxpayers using NRITAX 2.0.  
+**Who this is not for:** TaxBuddy engineers (see [partners/taxbuddy-white-label-paths.md](./partners/taxbuddy-white-label-paths.md) and [partners/taxbuddy-sso.md](./partners/taxbuddy-sso.md)).
 
 ---
 
 ## In one sentence
 
-You prepare and check your return on NRITAX. When you choose **Continue to TaxBuddy**, you sign in once with your NRITAX account so TaxBuddy knows who you are, then you complete filing on TaxBuddy. NRITAX does not send them your PAN, AIS, or return JSON through that login.
+After you sign into NRITAX, you choose **File on NRITAX** (fill and download JSON here) or **File with TaxBuddy** (Sign in with NRITAX, then complete everything on the TaxBuddy white-label portal — no prefill on NRITAX).
 
 ---
 
-## Two ways to finish
+## The two paths
 
-| Path | What you do | Who files |
+| | **File on NRITAX** | **File with TaxBuddy** |
 | --- | --- | --- |
-| **Download JSON** (always available) | Download the departmental JSON from NRITAX, then upload it yourself on [incometax.gov.in](https://www.incometax.gov.in) | You, on the Income Tax portal |
-| **Continue to TaxBuddy** (when enabled) | After validate, open TaxBuddy with Sign in with NRITAX and finish there | TaxBuddy’s filing product |
+| Where you work | NRITAX filing sheet | TaxBuddy white-label portal |
+| Prefill on NRITAX | Optional (portal JSON, Fetch prefill, CAS, DigiLocker helpers) | **None** — TaxBuddy handles prefill on their side |
+| Form choice | ITR-2 / ITR-3 (or short quiz) on NRITAX | On TaxBuddy |
+| How you finish | Download departmental JSON → upload on incometax.gov.in | File and verify on TaxBuddy |
+| Login to TaxBuddy | Not used | Sign in with NRITAX (partner SSO) |
 
-You can download JSON even if you later continue to TaxBuddy. Keep a local copy if you want a backup. Continue to TaxBuddy does **not** upload that JSON for you.
+Your operator may show both buttons, only one path, or (later) pick the path from your plan. If TaxBuddy is not configured, you only see the NRITAX path.
 
 ---
 
-## What Sign in with NRITAX means
+## What Sign in with NRITAX shares
 
-**Single sign-on (SSO)** here means: you already have an NRITAX account (email link or Google). TaxBuddy asks NRITAX to confirm that account. You approve a short consent screen. TaxBuddy then starts its own session for you.
+When you take the TaxBuddy path, NRITAX confirms who you are. TaxBuddy receives:
 
-| TaxBuddy receives | TaxBuddy does **not** receive |
+| Shared | Not shared |
 | --- | --- |
-| Your NRITAX user id | PAN |
-| Email on the account | Date of birth |
-| Name on the account, if set | AIS, 26AS, CAS, Form 16 |
-| | Draft schedules and filing JSON |
-| | Payment or entitlement details |
-| | Access to anyone else’s return |
+| NRITAX user id | PAN |
+| Email | Date of birth |
+| Name (if set) | AIS, 26AS, CAS, Form 16 |
+| | Schedules or filing JSON |
+| | Payment details |
+| | Other people’s data |
 
-They cannot change your NRITAX draft, passwords, or settings. They cannot see other users.
-
-A later feature that shares return data would need a **second** consent and is not part of this login.
+They cannot change your NRITAX account. A future “send my return JSON” feature would need a **second** consent and is not this login.
 
 ---
 
-## Step by step
+## Step by step — File on NRITAX
 
-### 1. Sign in to NRITAX
-
-Open NRITAX and sign in with:
-
-- **Email** — a one-time link (when email is configured), or  
-- **Google**, or  
-- **Enter for testing** on demo deployments only
-
-You do not need an Indian mobile number for NRITAX sign-in.
-
-### 2. Open your filing sheet
-
-Choose **ITR-2** or **ITR-3**, then work through the schedules.
-
-Optional helpers (all skippable):
-
-- Prefill JSON from the Income Tax portal (file upload or Fetch prefill when available)
-- Mutual fund CAS (CAMS / KFintech)
-- Sandbox PAN / IFSC / DigiLocker helpers
-
-Nothing optional blocks the form. Enter figures by hand when a helper is missing.
-
-### 3. Validate
-
-Run validation. Fix Category messages until the return is clear enough to proceed.
-
-Download JSON before you leave NRITAX if you want a local copy.
-
-### 4. Continue to TaxBuddy
-
-When TaxBuddy handoff is enabled, after validate you will see **Continue to TaxBuddy**.
-
-1. Click **Continue to TaxBuddy**.  
-2. You may land on TaxBuddy first; TaxBuddy then sends you back to NRITAX for Sign in with NRITAX.  
-3. If you are not signed in, NRITAX asks you to sign in.  
-4. Consent screen: **Continue to TaxBuddy**. It lists that they will receive your user id, email, and name only.  
-5. Click **Continue to TaxBuddy** to allow, or **Stay on NRITAX** to cancel.
-
-After you allow, TaxBuddy opens your white-label filing session. Complete filing and verification there.
-
-### 5. After TaxBuddy
-
-Check status and acknowledgement in TaxBuddy or on the Income Tax portal. NRITAX does not automatically pull TaxBuddy’s acknowledgement into your draft today; you can still record a portal acknowledgement number on NRITAX if you use the manual transport fields.
+1. Sign in to NRITAX (email link, Google, or test sign-in on demo).
+2. On **Choose your filing path**, pick **File on NRITAX**.
+3. Choose **ITR-2** or **ITR-3** (or answer the short quiz).
+4. Confirm residency.
+5. Optionally use prefill / CAS / Sandbox helpers — all skippable.
+6. Fill schedules, validate, download JSON.
+7. Upload the JSON yourself on the Income Tax portal and e-verify there.
 
 ---
 
-## What NRITAX never does on this path
+## Step by step — File with TaxBuddy
 
-- It never asks for your Income Tax **portal password** for TaxBuddy SSO. If any screen asks for that password for “SSO,” treat it as wrong and stop.
-- It does not upload your departmental JSON through Continue to TaxBuddy.
-- It does not give TaxBuddy your PAN or schedules through the login tokens.
-- It does not turn NRITAX into a public “Sign in with NRITAX” for every app — only the TaxBuddy client your operator configured.
+1. Sign in to NRITAX.
+2. On **Choose your filing path**, pick **File with TaxBuddy**.
+3. You leave NRITAX for TaxBuddy’s start page; TaxBuddy starts Sign in with NRITAX.
+4. Approve the consent screen (user id, email, name only) — or stay on NRITAX if you change your mind.
+5. Land on the white-label TaxBuddy portal already signed in.
+6. Prefill and complete filing **there** (form choice, schedules, submit, acknowledgement).
+
+NRITAX does not fetch portal prefill or open the ITR wizard on this path.
 
 ---
 
 ## Privacy and control
 
-- **You choose** Continue to TaxBuddy. Stay on NRITAX and download JSON if you prefer to file yourself.
-- **Consent is explicit.** The screen names the fields shared before you continue.
-- **Revoking later:** Signing out of NRITAX does not delete a TaxBuddy session you already started. Sign out of TaxBuddy separately. To stop new handoffs, do not click Continue to TaxBuddy; ask the operator to disable the handoff if it should not appear at all.
+- You pick the path (unless your plan forces one).
+- Consent is explicit before TaxBuddy receives identity.
+- Signing out of NRITAX does not end a TaxBuddy session you already started — sign out of TaxBuddy separately.
+- Prefer NRITAX-only? Choose **File on NRITAX**, or ask the operator to hide TaxBuddy.
 
 ---
 
@@ -111,69 +80,55 @@ Check status and acknowledgement in TaxBuddy or on the Income Tax portal. NRITAX
 
 | What you see | What to try |
 | --- | --- |
-| No **Continue to TaxBuddy** button | Handoff is not enabled on this deployment. Use Download JSON and upload on the portal, or ask the operator to set TaxBuddy env vars. |
-| “Sign in with NRITAX is not configured” | Operator must set OIDC and TaxBuddy client settings. You cannot fix this from the filing sheet. |
-| “This sign-in request is not valid” | Start again from TaxBuddy or from Continue to TaxBuddy. Do not reuse an old browser tab. |
-| Consent lists wrong email | Sign out of NRITAX, sign in with the account you want TaxBuddy to see, then continue again. |
-| TaxBuddy opens but does not know you | TaxBuddy must complete the OIDC callback. Retry Continue to TaxBuddy; if it fails again, contact support with the time of the attempt (do not paste codes or tokens into chat). |
-| You wanted only JSON download | Ignore Continue to TaxBuddy. Use Download JSON → Income Tax portal upload. |
+| Only one path button | Expected when the operator forces a single mode, or TaxBuddy is not configured. |
+| “Sign in with NRITAX is not configured” | Operator must set OIDC env vars. |
+| Consent shows the wrong email | Sign out of NRITAX, sign in with the right account, choose TaxBuddy again. |
+| TaxBuddy opens but you are not signed in | Retry from **File with TaxBuddy**; TaxBuddy must finish the OIDC callback. |
+| You wanted prefill on NRITAX | Use **File on NRITAX**, not the TaxBuddy path. |
 
-Never paste authorization codes, tokens, or client secrets into email or chat.
+Never paste authorization codes or tokens into email or chat.
 
 ---
 
-## Journey map (TaxBuddy path)
+## Journey map
 
 ```mermaid
 flowchart TD
-  A([Arrive at NRITAX]) --> B[Sign in]
-  B --> C[Choose ITR-2 or ITR-3]
-  C --> D[Optional helpers]
-  D --> E[Fill schedules]
-  E --> F[Validate]
-  F --> G{How do you file?}
-  G -->|Yourself| H[Download JSON]
-  H --> I[Upload on incometax.gov.in]
-  G -->|TaxBuddy handoff| J[Continue to TaxBuddy]
-  J --> K[Consent: name and email only]
-  K --> L[TaxBuddy white-label session]
-  L --> M([File and verify on TaxBuddy])
+  A([Sign in to NRITAX]) --> B[Choose your filing path]
+  B -->|File on NRITAX| C[ITR-2 or ITR-3]
+  C --> D[Residency]
+  D --> E[Optional prefill / helpers]
+  E --> F[Fill and validate]
+  F --> G[Download JSON]
+  G --> H([Portal upload])
+  B -->|File with TaxBuddy| I[SSO consent]
+  I --> J[TaxBuddy white-label]
+  J --> K([Prefill and file on TaxBuddy])
 ```
 
 ---
 
-## Short FAQ
+## FAQ
 
-**Is this the same as “Sign in with Google”?**  
-Google signs you into NRITAX. Sign in with NRITAX signs you into TaxBuddy using your NRITAX account.
+**Is TaxBuddy “after validate” on NRITAX?**  
+No. TaxBuddy is a separate path from the start. You do not fill the NRITAX form first.
 
-**Will TaxBuddy see my return numbers from this login?**  
-No. Login shares identity only. If you later upload or enter figures on TaxBuddy, that is separate from this SSO step.
+**Can I use both?**  
+You can download JSON on the NRITAX path anytime you stay on that path. Starting TaxBuddy does not require a prior NRITAX draft.
 
-**Do I still need to download JSON?**  
-Not required for the TaxBuddy path, but recommended as a backup before you leave NRITAX.
+**Does TaxBuddy get my return from NRITAX via SSO?**  
+No. Identity only. Prefill and figures are collected on TaxBuddy.
 
-**Can I use Continue to TaxBuddy without validating?**  
-Use the after-validate path. Fix validation issues first so what you take to TaxBuddy matches a checked return.
-
-**Does this replace e-Filing portal login?**  
-TaxBuddy handles filing on their product. Your relationship with the Income Tax Department for verification and acknowledgement still follows their rules.
+**Do I need an Indian mobile for NRITAX login?**  
+No.
 
 ---
 
-## Operator checklist (NRITAX side)
+## Operator notes (short)
 
-Not for taxpayers. For the person running the deployment:
-
-1. Run `web/supabase-schema.sql` so `oauth_authorization_code` exists.  
-2. Set `OIDC_ISSUER`, `OIDC_PRIVATE_KEY`, `OIDC_KEY_ID`.  
-3. Set `TAXBUDDY_CLIENT_ID`, `TAXBUDDY_CLIENT_SECRET`, `TAXBUDDY_REDIRECT_URIS`.  
-4. Set `TAXBUDDY_SSO_START_URL` to TaxBuddy’s start URL.  
-5. Set `ERI_PROVIDER=taxbuddy`.  
-6. Send TaxBuddy the issuer URL, client id, client secret, and confirm their redirect URIs match the allowlist.  
-7. Point TaxBuddy at [partners/taxbuddy-sso.md](./partners/taxbuddy-sso.md) for OIDC details.
-
-Decision record: [decisions/ADR-001-taxbuddy-oidc.md](./decisions/ADR-001-taxbuddy-oidc.md).
+- `FILING_PATH_MODE=choice` | `nritax_only` | `taxbuddy_only`
+- TaxBuddy button needs `TAXBUDDY_SSO_START_URL` plus OIDC client env (see `.env.example`).
+- Partner alignment doc to share: [partners/taxbuddy-white-label-paths.md](./partners/taxbuddy-white-label-paths.md).
 
 ---
 
@@ -181,7 +136,7 @@ Decision record: [decisions/ADR-001-taxbuddy-oidc.md](./decisions/ADR-001-taxbud
 
 | Doc | Audience |
 | --- | --- |
-| [user-journey-phase-1.md](./user-journey-phase-1.md) | Phase 1 download-JSON journey |
-| [partners/taxbuddy-sso.md](./partners/taxbuddy-sso.md) | TaxBuddy engineers |
-| [decisions/ADR-001-taxbuddy-oidc.md](./decisions/ADR-001-taxbuddy-oidc.md) | Why OIDC was chosen |
-| [CONTRACTS.md](./CONTRACTS.md) | Build rules for the repo |
+| [partners/taxbuddy-white-label-paths.md](./partners/taxbuddy-white-label-paths.md) | TaxBuddy product + eng |
+| [partners/taxbuddy-sso.md](./partners/taxbuddy-sso.md) | OIDC endpoints |
+| [user-journey-phase-1.md](./user-journey-phase-1.md) | NRITAX self-serve journey |
+| [decisions/ADR-001-taxbuddy-oidc.md](./decisions/ADR-001-taxbuddy-oidc.md) | Why OIDC |

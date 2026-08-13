@@ -79,7 +79,9 @@ web/                    The app. Next.js, TypeScript, installable as a PWA.
 services/cas/           Python service that reads CAMS and KFintech statements.
 docs/CONTRACTS.md       The rules every contributor and agent follows.
 docs/user-guidance-continue-to-taxbuddy.md
-                        Taxpayer guide for Continue to TaxBuddy / Sign in with NRITAX.
+                        Taxpayer guide: File on NRITAX vs File with TaxBuddy.
+docs/partners/taxbuddy-white-label-paths.md
+                        Share with TaxBuddy — two-path product + SSO ownership.
 docs/reference/         HTML prototypes and the Mirudula frontend snapshot.
 ```
 

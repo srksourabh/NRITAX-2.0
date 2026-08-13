@@ -6,7 +6,7 @@ Confirmed against `docs/intent/phase-1.md` and `web/src/components/filing/Filing
 
 **Not in this phase:** ERI filing on the user’s behalf, storing the portal password, blocking on OCR / full KYC.
 
-When TaxBuddy white-label handoff is enabled, see [user-guidance-continue-to-taxbuddy.md](./user-guidance-continue-to-taxbuddy.md) for Continue to TaxBuddy and Sign in with NRITAX.
+When TaxBuddy white-label is enabled, after sign-in the user first chooses **File on NRITAX** or **File with TaxBuddy**. See [user-guidance-continue-to-taxbuddy.md](./user-guidance-continue-to-taxbuddy.md). The TaxBuddy path skips NRITAX prefill and the ITR wizard.
 
 ```mermaid
 flowchart TD

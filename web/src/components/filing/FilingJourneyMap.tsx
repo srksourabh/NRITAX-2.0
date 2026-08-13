@@ -17,7 +17,7 @@ export const FILING_JOURNEY_STEPS = [
 
 export type FilingJourneyStepLabel = (typeof FILING_JOURNEY_STEPS)[number];
 
-export type FilingWizardPhase = 'choose' | 'residency' | 'file' | 'regime';
+export type FilingWizardPhase = 'path' | 'choose' | 'residency' | 'file' | 'regime';
 
 const DEDUCTION_SCHEDULES = new Set(['VIA', 'S80G', 'S80D']);
 const TAX_SCHEDULES = new Set(['TDS', 'IT', 'TI', 'TTI']);
@@ -35,7 +35,7 @@ export type DeriveFilingJourneyInput = {
  * Map wizard state → journey index (0..6).
  */
 export function deriveFilingJourneyIndex(input: DeriveFilingJourneyInput): number {
-  if (input.step === 'choose' || input.step === 'residency') return 0;
+  if (input.step === 'path' || input.step === 'choose' || input.step === 'residency') return 0;
   if (input.jsonDownloaded) return 6;
   if (input.canUpload) return 5;
   if (input.hasValidationReport) return 4;
