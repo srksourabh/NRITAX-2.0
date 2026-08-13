@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>NRITAX 2.0 — Board Brief: TaxBuddy White-Label &amp; Sign in with NRITAX</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm 16mm 20mm 16mm;
+    }
+    :root {
+      --ink: #141C29;
+      --primary: #1B5E9C;
+      --seal: #0D6B5B;
+      --paper: #F5F6F8;
+      --surface: #FFFFFF;
+      --muted: #5A6573;
+      --rule: #D5DAE0;
+      --due: #9A6212;
+      --notice: #B3261E;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      color: var(--ink);
+      background: var(--surface);
+      font-family: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.45;
+    }
+    .cover {
+      page-break-after: always;
+      min-height: 240mm;
+      padding: 28mm 8mm 20mm;
+      border-top: 6px solid var(--seal);
+      background: linear-gradient(180deg, var(--paper) 0%, var(--surface) 45%);
+    }
+    .eyebrow {
+      font-size: 9pt;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 18px;
+    }
+    .brand {
+      font-family: "Archivo", "Arial Narrow", Impact, sans-serif;
+      font-weight: 700;
+      font-size: 28pt;
+      letter-spacing: 0.02em;
+      margin: 0;
+      color: var(--ink);
+    }
+    .brand span { color: var(--seal); }
+    h1.cover-title {
+      font-family: "Archivo", "Arial Narrow", Impact, sans-serif;
+      font-size: 22pt;
+      font-weight: 700;
+      line-height: 1.2;
+      margin: 28px 0 12px;
+      max-width: 140mm;
+    }
+    .cover-lead {
+      font-size: 12pt;
+      color: var(--muted);
+      max-width: 145mm;
+      margin: 0 0 36px;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 24px;
+      max-width: 150mm;
+      border-top: 2px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+      padding: 14px 0;
+      margin-top: 40px;
+    }
+    .meta-grid dt {
+      font-size: 8pt;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0;
+    }
+    .meta-grid dd {
+      margin: 2px 0 10px;
+      font-weight: 600;
+    }
+    .confidential {
+      margin-top: 48px;
+      font-size: 9pt;
+      color: var(--muted);
+    }
+    h1 {
+      font-family: "Archivo", "Arial Narrow", Impact, sans-serif;
+      font-size: 16pt;
+      margin: 0 0 10px;
+      color: var(--ink);
+    }
+    h2 {
+      font-size: 12pt;
+      margin: 22px 0 8px;
+      color: var(--ink);
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 4px;
+    }
+    h3 {
+      font-size: 10.5pt;
+      margin: 16px 0 6px;
+      color: var(--primary);
+    }
+    p { margin: 0 0 9px; }
+    ul, ol { margin: 0 0 10px; padding-left: 18px; }
+    li { margin-bottom: 4px; }
+    .section { page-break-inside: avoid; margin-bottom: 8px; }
+    .page-section { page-break-before: always; padding-top: 2mm; }
+    .page-section:first-of-type { page-break-before: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 14px;
+      font-size: 9.5pt;
+    }
+    th, td {
+      border: 1px solid var(--rule);
+      padding: 7px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--paper);
+      font-weight: 600;
+      font-size: 8.5pt;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .callout {
+      background: var(--paper);
+      border-left: 4px solid var(--seal);
+      padding: 10px 12px;
+      margin: 12px 0 14px;
+    }
+    .callout.risk {
+      border-left-color: var(--due);
+    }
+    .callout strong { display: block; margin-bottom: 4px; }
+    .kpi {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+    .kpi div {
+      border: 1px solid var(--rule);
+      padding: 10px;
+      background: var(--paper);
+    }
+    .kpi .n {
+      font-family: "IBM Plex Mono", Consolas, monospace;
+      font-size: 14pt;
+      font-weight: 600;
+      color: var(--seal);
+    }
+    .kpi .l {
+      font-size: 8pt;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .footer-note {
+      margin-top: 28px;
+      padding-top: 8px;
+      border-top: 1px solid var(--rule);
+      font-size: 8.5pt;
+      color: var(--muted);
+    }
+    .double-rule {
+      border: none;
+      border-top: 1px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+      height: 3px;
+      margin: 14px 0 18px;
+      max-width: 60mm;
+    }
+    .flow {
+      font-family: "IBM Plex Mono", Consolas, monospace;
+      font-size: 8.5pt;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      white-space: pre-wrap;
+      line-height: 1.55;
+      margin: 10px 0 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- COVER -->
+  <section class="cover">
+    <p class="eyebrow">Board briefing · Confidential</p>
+    <p class="brand">NRITAX <span>2.0</span></p>
+    <h1 class="cover-title">TaxBuddy white-label partnership and Sign in with NRITAX</h1>
+    <p class="cover-lead">
+      Strategic brief on the two filing paths, identity SSO to TaxBuddy’s white-label portal,
+      data boundaries, ownership split, risks, and decisions required from the Board.
+    </p>
+    <dl class="meta-grid">
+      <div>
+        <dt>Prepared for</dt>
+        <dd>Board of Directors</dd>
+      </div>
+      <div>
+        <dt>Prepared by</dt>
+        <dd>NRITAX product / engineering</dd>
+      </div>
+      <div>
+        <dt>Date</dt>
+        <dd>13 August 2026</dd>
+      </div>
+      <div>
+        <dt>Classification</dt>
+        <dd>Confidential — Board &amp; advisors</dd>
+      </div>
+      <div>
+        <dt>Assessment year focus</dt>
+        <dd>AY 2026–27 (NRI ITR-2 / ITR-3)</dd>
+      </div>
+      <div>
+        <dt>Partner</dt>
+        <dd>TaxBuddy (white-label filing)</dd>
+      </div>
+    </dl>
+    <p class="confidential">
+      This document summarises product architecture and partnership posture. It is not tax advice,
+      legal advice, or a binding commercial term sheet. Contract commercial terms remain with the
+      company and counsel.
+    </p>
+  </section>
+
+  <!-- 1 EXECUTIVE SUMMARY -->
+  <section class="page-section">
+    <p class="eyebrow">Section 01</p>
+    <h1>Executive summary</h1>
+    <hr class="double-rule" />
+
+    <p>
+      NRITAX 2.0 helps non-resident Indians prepare ITR-2 / ITR-3 returns without requiring an
+      Indian mobile number for product sign-in. To accelerate live filing capability, NRITAX is
+      integrating <strong>TaxBuddy</strong> as a white-label filing partner.
+    </p>
+
+    <div class="callout">
+      <strong>Board takeaway</strong>
+      Customers keep one NRITAX account. After login they choose (or are routed by plan) either
+      self-serve filing on NRITAX, or immediate transfer to TaxBuddy’s white-label portal via
+      <em>Sign in with NRITAX</em>. TaxBuddy does not receive PAN, AIS, or return data through SSO —
+      only identity (user id, email, name). Prefill and filing on the partner path happen on TaxBuddy.
+    </div>
+
+    <div class="kpi">
+      <div>
+        <div class="n">2</div>
+        <div class="l">Filing paths</div>
+      </div>
+      <div>
+        <div class="n">Identity only</div>
+        <div class="l">SSO data scope</div>
+      </div>
+      <div>
+        <div class="n">1</div>
+        <div class="l">Partner OIDC client</div>
+      </div>
+    </div>
+
+    <h2>Why this matters</h2>
+    <ul>
+      <li><strong>Speed to live filing:</strong> TaxBuddy already operates filing infrastructure; NRITAX keeps customer acquisition and brand.</li>
+      <li><strong>Trust boundary:</strong> SSO is designed so tax data does not leak through login tokens.</li>
+      <li><strong>Optionality:</strong> Self-serve NRITAX path (JSON download) remains available; partnership is not a single point of failure for the product.</li>
+      <li><strong>Control:</strong> Path can be user choice or forced by plan / configuration.</li>
+    </ul>
+  </section>
+
+  <!-- 2 STRATEGIC CONTEXT -->
+  <section class="page-section">
+    <p class="eyebrow">Section 02</p>
+    <h1>Strategic context</h1>
+    <hr class="double-rule" />
+
+    <h2>NRITAX position</h2>
+    <p>
+      NRITAX targets NRI filers: Indian PAN, cross-border income, deadline pressure, and weak
+      access to Indian OTP channels. Phase-1 product strength is fill → validate → download
+      departmental JSON. Live intermediary filing (ERI) on NRITAX’s own credentials is still a
+      heavier regulatory and operational lift.
+    </p>
+
+    <h2>Role of TaxBuddy</h2>
+    <p>
+      TaxBuddy provides a <strong>white-label filing experience</strong> under the NRITAX customer
+      relationship. NRITAX remains the front door (account, path selection, brand). TaxBuddy
+      completes prefill and filing on their stack after a partner-style SSO login.
+    </p>
+
+    <h2>What we are not doing</h2>
+    <ul>
+      <li>We are not giving TaxBuddy unrestricted access to NRITAX databases.</li>
+      <li>We are not sending return JSON or PAN inside SSO tokens.</li>
+      <li>We are not turning NRITAX into a public “login with us” platform for arbitrary third parties — one confidential partner client.</li>
+      <li>We are not requiring Income Tax portal passwords for Sign in with NRITAX.</li>
+    </ul>
+  </section>
+
+  <!-- 3 TWO PATHS -->
+  <section class="page-section">
+    <p class="eyebrow">Section 03</p>
+    <h1>Product model: two clear paths</h1>
+    <hr class="double-rule" />
+
+    <p>
+      After sign-in, the product presents an explicit fork. This is the board-visible product
+      shape — not a buried handoff after the user has already filled the NRITAX form.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Path</th>
+          <th>Customer action</th>
+          <th>Where work happens</th>
+          <th>Outcome</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>File on NRITAX</strong></td>
+          <td>Choose ITR-2/3, optional prefill/CAS, fill schedules, validate</td>
+          <td>NRITAX app</td>
+          <td>Download JSON; customer uploads on incometax.gov.in</td>
+        </tr>
+        <tr>
+          <td><strong>File with TaxBuddy</strong></td>
+          <td>One click → Sign in with NRITAX consent → TaxBuddy portal</td>
+          <td>TaxBuddy white-label</td>
+          <td>Prefill + file + acknowledgement on TaxBuddy</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Flow (simplified)</h2>
+    <div class="flow">Sign in to NRITAX
+        │
+        ├─ File on NRITAX ──► ITR-2/3 → helpers → validate → JSON → portal
+        │
+        └─ File with TaxBuddy ──► SSO consent (identity only)
+                                  └──► TaxBuddy white-label (prefill + file)</div>
+
+    <h2>Path control</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Mode</th>
+          <th>Behaviour</th>
+          <th>Typical use</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Choice</td>
+          <td>Both buttons shown when TaxBuddy is configured</td>
+          <td>Default launch posture</td>
+        </tr>
+        <tr>
+          <td>NRITAX only</td>
+          <td>Hide TaxBuddy</td>
+          <td>Partner offline / risk pause</td>
+        </tr>
+        <tr>
+          <td>TaxBuddy only</td>
+          <td>Force partner path (or auto-redirect)</td>
+          <td>Partner SKU / campaign cohort</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Plan-based routing (map paid SKUs to a forced path) is a natural next control layer; the
+      product already supports configuration-level forcing.
+    </p>
+  </section>
+
+  <!-- 4 SSO & DATA -->
+  <section class="page-section">
+    <p class="eyebrow">Section 04</p>
+    <h1>Sign in with NRITAX — identity, not tax data</h1>
+    <hr class="double-rule" />
+
+    <p>
+      <em>Single sign-on</em> here means: the customer already has an NRITAX account; TaxBuddy asks
+      NRITAX to confirm that identity using industry-standard OpenID Connect (authorization code
+      + PKCE). The customer sees an explicit consent screen before TaxBuddy receives anything.
+    </p>
+
+    <h2>What TaxBuddy receives via SSO</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Included</th>
+          <th>Excluded (by design)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Stable NRITAX user id (<code>sub</code>)</td>
+          <td>PAN, date of birth, Aadhaar</td>
+        </tr>
+        <tr>
+          <td>Email (and verified flag)</td>
+          <td>AIS, 26AS, CAS, Form 16</td>
+        </tr>
+        <tr>
+          <td>Display name, if set</td>
+          <td>Draft schedules / departmental JSON</td>
+        </tr>
+        <tr>
+          <td>—</td>
+          <td>Payment / entitlement data; other users</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout risk">
+      <strong>Governance point</strong>
+      Any future “push return JSON to TaxBuddy” capability is a separate product decision with a
+      second consent and a separate API. It must not be bolted onto SSO tokens.
+    </div>
+
+    <h2>Security posture (board-level)</h2>
+    <ul>
+      <li>One confidential partner client — not a public developer marketplace.</li>
+      <li>Exact redirect-URI allowlist; PKCE required; one-time authorization codes.</li>
+      <li>RS256 signed tokens; public keys via JWKS.</li>
+      <li>Client secret stays on TaxBuddy’s servers.</li>
+      <li>NRITAX continues to avoid storing Income Tax portal passwords for this path.</li>
+    </ul>
+  </section>
+
+  <!-- 5 OWNERSHIP -->
+  <section class="page-section">
+    <p class="eyebrow">Section 05</p>
+    <h1>Ownership split</h1>
+    <hr class="double-rule" />
+
+    <table>
+      <thead>
+        <tr>
+          <th>NRITAX owns</th>
+          <th>TaxBuddy owns</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Customer account (email / Google)</td>
+          <td>White-label filing UI and branding delivery</td>
+        </tr>
+        <tr>
+          <td>Path selection after login</td>
+          <td>OIDC start + callback + session on their side</td>
+        </tr>
+        <tr>
+          <td>OIDC identity provider (Sign in with NRITAX)</td>
+          <td>Prefill, form fill, computation, filing, e-verify</td>
+        </tr>
+        <tr>
+          <td>Consent UX and claim scope</td>
+          <td>Mapping NRITAX user → TaxBuddy case</td>
+        </tr>
+        <tr>
+          <td>Self-serve ITR-2/3 wizard &amp; JSON download</td>
+          <td>Operational filing status and acknowledgements</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Commercial / brand implications (for Board discussion)</h2>
+    <ul>
+      <li>Who the customer believes they bought from (NRITAX brand vs co-brand).</li>
+      <li>Revenue share / referral / white-label fee structure (counsel + commercial).</li>
+      <li>Support escalation: NRITAX login issues vs TaxBuddy filing defects.</li>
+      <li>Data processing roles (controller / processor) under applicable privacy law — counsel.</li>
+      <li>Exit: ability to set path mode to NRITAX-only if the partnership pauses.</li>
+    </ul>
+  </section>
+
+  <!-- 6 STATUS & RISKS -->
+  <section class="page-section">
+    <p class="eyebrow">Section 06</p>
+    <h1>Implementation status and risks</h1>
+    <hr class="double-rule" />
+
+    <h2>Engineering status (as of this brief)</h2>
+    <ul>
+      <li>Sign in with NRITAX (OIDC issuer endpoints) implemented on the NRITAX codebase.</li>
+      <li>Path selection UI: File on NRITAX vs File with TaxBuddy.</li>
+      <li>Configuration modes: choice / NRITAX-only / TaxBuddy-only.</li>
+      <li>Partner and taxpayer documentation prepared for TaxBuddy and operations.</li>
+      <li>Still required from TaxBuddy before production SSO: start URL, redirect URIs, staging validation.</li>
+    </ul>
+
+    <h2>Key risks</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Risk</th>
+          <th>Impact</th>
+          <th>Mitigation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Partner delivery delay</td>
+          <td>TaxBuddy path unavailable</td>
+          <td>NRITAX-only mode; self-serve JSON path continues</td>
+        </tr>
+        <tr>
+          <td>Scope creep into tax-data sharing via SSO</td>
+          <td>Privacy / trust failure</td>
+          <td>Hard claim allowlist; Board gate any data-API v2</td>
+        </tr>
+        <tr>
+          <td>Brand confusion on white-label</td>
+          <td>Support load / trust</td>
+          <td>Clear consent copy; support matrix; brand guidelines</td>
+        </tr>
+        <tr>
+          <td>Misconfigured redirect URIs</td>
+          <td>Login failures</td>
+          <td>Exact allowlist; staging dry-run checklist</td>
+        </tr>
+        <tr>
+          <td>Regulatory / ERI assumptions</td>
+          <td>Filing liability unclear</td>
+          <td>Contract defines who is intermediary of record</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 7 DECISIONS -->
+  <section class="page-section">
+    <p class="eyebrow">Section 07</p>
+    <h1>Decisions requested from the Board</h1>
+    <hr class="double-rule" />
+
+    <ol>
+      <li>
+        <strong>Endorse the two-path model</strong> — NRITAX self-serve and TaxBuddy white-label
+        as parallel options, with configuration (and later plan) control.
+      </li>
+      <li>
+        <strong>Endorse identity-only SSO</strong> — no PAN / return data in Sign in with NRITAX;
+        any tax-data share requires a separate Board-visible consent + API decision.
+      </li>
+      <li>
+        <strong>Authorize commercial negotiation</strong> with TaxBuddy on white-label economics,
+        SLA, support, and exit (subject to counsel).
+      </li>
+      <li>
+        <strong>Confirm brand stance</strong> — NRITAX-led, co-branded, or TaxBuddy-branded under
+        NRITAX customer relationship.
+      </li>
+      <li>
+        <strong>Confirm go-live gate</strong> — staging SSO round-trip + TaxBuddy filing smoke test
+        before enabling TaxBuddy path for production cohorts.
+      </li>
+    </ol>
+
+    <div class="callout">
+      <strong>Recommended Board posture</strong>
+      Approve the architecture and data boundary now; condition production enablement on (a)
+      executed commercial terms, (b) staging SSO success, and (c) written clarity on who files as
+      intermediary of record.
+    </div>
+
+    <h2>Appendix — document pack for management</h2>
+    <ul>
+      <li>Partner product paths: <code>docs/partners/taxbuddy-white-label-paths.md</code></li>
+      <li>OIDC technical brief for TaxBuddy: <code>docs/partners/taxbuddy-sso.md</code></li>
+      <li>Taxpayer guidance: <code>docs/user-guidance-continue-to-taxbuddy.md</code></li>
+      <li>Architecture decision: <code>docs/decisions/ADR-001-taxbuddy-oidc.md</code></li>
+    </ul>
+
+    <p class="footer-note">
+      NRITAX 2.0 · Board brief · TaxBuddy white-label &amp; Sign in with NRITAX · 13 August 2026 ·
+      Confidential. Contact product/engineering for technical appendices.
+    </p>
+  </section>
+
+</body>
+</html>
