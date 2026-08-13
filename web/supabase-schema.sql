@@ -237,3 +237,22 @@ create table if not exists gain_lot (
 );
 
 create index if not exists gain_lot_filing_idx on gain_lot ("filingId");
+
+-- TaxBuddy OIDC authorization codes (hashed). Service role only.
+create table if not exists oauth_authorization_code (
+  "codeHash" text primary key,
+  "clientId" text not null,
+  "redirectUri" text not null,
+  "userId" text not null,
+  email text,
+  name text,
+  "emailVerified" boolean not null default false,
+  "codeChallenge" text not null,
+  nonce text,
+  scope text not null,
+  expires timestamptz not null,
+  consumed timestamptz
+);
+
+create index if not exists oauth_authorization_code_expires_idx
+  on oauth_authorization_code (expires);

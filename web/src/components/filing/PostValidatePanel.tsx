@@ -751,6 +751,22 @@ export function PostValidatePanel({
           Prefill can come from browser automation (Fetch prefill) or a JSON file you download
           yourself. After mapping and validate, Download JSON is the filing artifact.
         </p>
+        {eriReady?.mode === 'taxbuddy_sso' && eriReady.live ? (
+          <div className="ntx-panel px-4 py-4">
+            <p className="text-[var(--body-sm)] text-[var(--text-muted)]">
+              File on TaxBuddy with Sign in with NRITAX. Download JSON first if you want a local
+              copy. They receive your name and email only.
+            </p>
+            <button
+              type="button"
+              className="ntx-btn ntx-btn-primary mt-3"
+              disabled={eriBusy}
+              onClick={() => void eriConsent()}
+            >
+              {eriBusy ? 'Opening TaxBuddy' : 'Continue to TaxBuddy'}
+            </button>
+          </div>
+        ) : null}
         <details className="text-[var(--caption)] text-[var(--text-muted)]">
           <summary className="cursor-pointer select-none font-semibold text-[var(--primary)]">
             Deferred · ERI submit (not used in production yet)

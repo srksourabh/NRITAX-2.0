@@ -5,13 +5,14 @@
 import { readEriConfig } from '@/lib/eri';
 import { sandboxEriReady } from '@/lib/eri/sandbox-compliance';
 import { quickoReferUrl } from '@/lib/eri/quicko-refer';
+import { taxbuddySsoStartUrl } from '@/lib/eri/taxbuddy-handoff';
 import type { EriConfig, EriProviderName } from '@/lib/eri/types';
 import { PLACEHOLDER_SOFTWARE_ID } from '@/lib/itr/validate';
 
 export interface EriReadiness {
   provider: EriProviderName;
   live: boolean;
-  mode: 'mock' | 'sandbox_eri' | 'quicko_refer' | 'unavailable';
+  mode: 'mock' | 'sandbox_eri' | 'quicko_refer' | 'taxbuddy_sso' | 'unavailable';
   summary: string;
   nextSteps: string[];
   referUrl?: string;
@@ -58,6 +59,35 @@ export function describeEriReadiness(config: EriConfig = readEriConfig()): EriRe
         'Use ERI consent to open Quicko and finish filing there.',
       ],
       referUrl: quickoReferUrl(id),
+      missing: [],
+    };
+  }
+
+  if (config.provider === 'taxbuddy') {
+    const start = taxbuddySsoStartUrl(config.taxbuddySsoStartUrl);
+    if (!start) {
+      return {
+        provider: 'taxbuddy',
+        live: false,
+        mode: 'unavailable',
+        summary: 'TaxBuddy handoff selected but TAXBUDDY_SSO_START_URL is missing.',
+        nextSteps: [
+          'Ask TaxBuddy for the URL that starts Sign in with NRITAX.',
+          'Set TAXBUDDY_SSO_START_URL and the OIDC client env vars, then redeploy.',
+        ],
+        missing: ['TAXBUDDY_SSO_START_URL'],
+      };
+    }
+    return {
+      provider: 'taxbuddy',
+      live: true,
+      mode: 'taxbuddy_sso',
+      summary: 'TaxBuddy white-label handoff ready. Taxpayer files on TaxBuddy after Sign in with NRITAX.',
+      nextSteps: [
+        'Download NRITAX JSON first if you want a local copy.',
+        'Use ERI consent to open TaxBuddy. They start OIDC against NRITAX.',
+      ],
+      referUrl: start,
       missing: [],
     };
   }

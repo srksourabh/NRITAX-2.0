@@ -10,10 +10,10 @@ describe('ERI readiness', () => {
     expect(r.live).toBe(true);
   });
 
-  it('flags missing Quicko affiliate', () => {
-    const r = describeEriReadiness({ provider: 'quicko' });
+  it('flags missing TaxBuddy start URL', () => {
+    const r = describeEriReadiness({ provider: 'taxbuddy' });
     expect(r.live).toBe(false);
-    expect(r.missing).toContain('QUICKO_AFFILIATE_ID');
+    expect(r.missing).toContain('TAXBUDDY_SSO_START_URL');
   });
 
   it('lists Sandbox ERI gaps', () => {

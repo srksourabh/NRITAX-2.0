@@ -3,6 +3,7 @@
  *
  * - mock     — offline specimen (default)
  * - quicko   — Quicko Refer redirect (fastest third-party path; needs affiliate id)
+ * - taxbuddy — TaxBuddy white-label SSO handoff (needs TAXBUDDY_SSO_START_URL)
  * - sandbox  — Sandbox IT Compliance ERI proxy (needs ITD ERI user + password + SW id)
  * - suvit    — reserved name until a contract exists
  */
@@ -10,10 +11,17 @@
 import { createMockProvider } from '@/lib/eri/mock';
 import { createQuickoReferProvider } from '@/lib/eri/quicko-refer';
 import { createSandboxComplianceProvider } from '@/lib/eri/sandbox-compliance';
+import { createTaxbuddyHandoffProvider } from '@/lib/eri/taxbuddy-handoff';
 import { EriError } from '@/lib/eri/types';
 import type { EriConfig, EriProvider, EriProviderName } from '@/lib/eri/types';
 
-const PROVIDER_NAMES: readonly EriProviderName[] = ['mock', 'sandbox', 'quicko', 'suvit'];
+const PROVIDER_NAMES: readonly EriProviderName[] = [
+  'mock',
+  'sandbox',
+  'quicko',
+  'suvit',
+  'taxbuddy',
+];
 
 /** Trimmed value, or undefined when the variable is absent or empty. */
 function read(value: string | undefined): string | undefined {
@@ -47,6 +55,7 @@ export function readEriConfig(
     eriPassword: read(env.ERI_PASSWORD),
     softwareId: read(env.ERI_SOFTWARE_ID),
     quickoAffiliateId: read(env.QUICKO_AFFILIATE_ID),
+    taxbuddySsoStartUrl: read(env.TAXBUDDY_SSO_START_URL),
   };
 }
 
@@ -57,6 +66,8 @@ export function getEriProvider(config: EriConfig = readEriConfig()): EriProvider
       return createMockProvider();
     case 'quicko':
       return createQuickoReferProvider(config);
+    case 'taxbuddy':
+      return createTaxbuddyHandoffProvider(config);
     case 'sandbox':
       return createSandboxComplianceProvider(config);
     case 'suvit':

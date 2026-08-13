@@ -68,11 +68,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, message });
   }
 
-  const handoffOnly = provider.name === 'quicko';
+  const handoffOnly = provider.name === 'quicko' || provider.name === 'taxbuddy';
   if (!handoffOnly && !hasPaidAccess(entitlement.plan)) {
     return NextResponse.json({
       ok: false,
-      message: 'ERI submit requires a paid plan. Download JSON remains free. Quicko Refer handoff does not require pay.',
+      message:
+        'ERI submit requires a paid plan. Download JSON remains free. Quicko Refer and TaxBuddy handoff do not require pay.',
     });
   }
 
