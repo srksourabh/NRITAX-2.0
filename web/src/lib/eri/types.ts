@@ -13,7 +13,7 @@
 
 import type { FormType } from '@/lib/itr/types';
 
-export type EriProviderName = 'mock' | 'sandbox' | 'quicko' | 'suvit';
+export type EriProviderName = 'mock' | 'sandbox' | 'quicko' | 'suvit' | 'taxbuddy';
 
 export interface EriConfig {
   provider: EriProviderName;
@@ -28,6 +28,8 @@ export interface EriConfig {
   softwareId?: string;
   /** Quicko Clique affiliate id for Refer handoff (ERI_PROVIDER=quicko). */
   quickoAffiliateId?: string;
+  /** TaxBuddy SSO start URL for white-label filing handoff (ERI_PROVIDER=taxbuddy). */
+  taxbuddySsoStartUrl?: string;
 }
 
 /* ─────────────────────────── Consent ─────────────────────────── */

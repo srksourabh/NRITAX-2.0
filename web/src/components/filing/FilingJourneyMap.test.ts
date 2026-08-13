@@ -7,7 +7,16 @@ import {
 } from '@/components/filing/FilingJourneyMap';
 
 describe('deriveFilingJourneyIndex', () => {
-  it('pins choose and residency to Your details', () => {
+  it('pins path, choose and residency to Your details', () => {
+    expect(
+      deriveFilingJourneyIndex({
+        step: 'path',
+        activeScheduleId: 'CG',
+        hasValidationReport: false,
+        canUpload: false,
+        jsonDownloaded: false,
+      }),
+    ).toBe(0);
     expect(
       deriveFilingJourneyIndex({
         step: 'choose',

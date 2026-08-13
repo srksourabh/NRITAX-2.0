@@ -9,6 +9,7 @@ import {
   FilingJourneyMap,
   journeyTargetSchedule,
 } from '@/components/filing/FilingJourneyMap';
+import { FilingPathStep } from '@/components/filing/FilingPathStep';
 import { FormSelectionStep } from '@/components/filing/FormSelectionStep';
 import { JuktiYuktiPanel } from '@/components/filing/JuktiYuktiPanel';
 import { PortalAutomationCard } from '@/components/filing/PortalAutomationCard';
@@ -48,7 +49,7 @@ import {
   type FilingSession,
 } from '@/lib/session/filing-session';
 
-type Step = 'choose' | 'residency' | 'file' | 'regime';
+type Step = 'path' | 'choose' | 'residency' | 'file' | 'regime';
 
 type DraftStatus = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -110,7 +111,7 @@ function scheduleHasData(schedule: ScheduleDef, data: ReturnData): boolean {
 }
 
 export function FilingWizard() {
-  const [step, setStep] = useState<Step>('choose');
+  const [step, setStep] = useState<Step>('path');
   const [picked, setPicked] = useState<FormType | null>(null);
   const [form, setForm] = useState<FormType>('ITR2');
   const [data, setData] = useState<ReturnData>(() => blankOpenReturn('ITR2'));
@@ -193,13 +194,13 @@ export function FilingWizard() {
     if (index > journeyIndex) return;
 
     if (index <= 0) {
-      if (step === 'choose') return;
+      if (step === 'path' || step === 'choose') return;
       if (step === 'file' || step === 'regime') {
         setActiveId('GEN');
         setStep('file');
         return;
       }
-      setStep('residency');
+      setStep('choose');
       return;
     }
 
@@ -485,9 +486,21 @@ export function FilingWizard() {
     );
   }
 
-  if (step === 'choose') {
+  if (step === 'path') {
     return journeyChrome(
       <span className="ntx-badge ntx-badge-draft">AY {ASSESSMENT_YEAR}</span>,
+      <FilingPathStep onChooseNritax={() => setStep('choose')} />,
+    );
+  }
+
+  if (step === 'choose') {
+    return journeyChrome(
+      <>
+        <span className="ntx-badge ntx-badge-draft">AY {ASSESSMENT_YEAR}</span>
+        <button type="button" className="ntx-btn ntx-btn-secondary" onClick={() => setStep('path')}>
+          Back
+        </button>
+      </>,
       <FormSelectionStep busy={draftBusy} onOpenForm={(next) => void openForm(next)} />,
     );
   }
